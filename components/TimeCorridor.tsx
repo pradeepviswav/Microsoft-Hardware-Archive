@@ -29,6 +29,14 @@ const populatedLanes = (devices: Product[]) =>
 const laneStyle = (lane: Lane) =>
   ({ "--lane": lanes.find((l) => l.name === lane)!.color }) as CSSProperties;
 
+function nearestYear(value: number) {
+  return years.reduce((nearest, candidate) =>
+    Math.abs(value - candidate) < Math.abs(value - nearest)
+      ? candidate
+      : nearest,
+  );
+}
+
 function Timeline({
   year,
   selectYear,
@@ -41,6 +49,7 @@ function Timeline({
   return (
     <section
       className="tc-timeline tc-interactive"
+      data-undated={year === null}
       aria-label="Timeline and decade density"
     >
       <h2>Timeline</h2>
@@ -53,11 +62,24 @@ function Timeline({
           min={earliest}
           max={latest}
           value={year ?? latest}
-          onChange={(e) => selectYear(Number(e.target.value))}
+          onChange={(e) => selectYear(nearestYear(e.target.valueAsNumber))}
+          onKeyDown={(e) => {
+            const direction = {
+              ArrowUp: -1,
+              ArrowRight: -1,
+              ArrowDown: 1,
+              ArrowLeft: 1,
+            }[e.key];
+            if (!direction) return;
+            e.preventDefault();
+            const next = years[years.indexOf(year ?? latest) + direction];
+            if (next !== undefined) selectYear(next);
+          }}
         />
         {decades
           .slice()
           .reverse()
+          .filter((item) => item.count > 0)
           .map((item) => (
             <button
               className="tc-decade-tick"
@@ -101,6 +123,44 @@ function Timeline({
   );
 }
 
+function YearPreviews({
+  dates,
+  lane,
+  side,
+  selectYear,
+}: {
+  dates: number[];
+  lane: Lane;
+  side: "earlier" | "later";
+  selectYear: (year: number) => void;
+}) {
+  return (
+    <div className={`tc-wall tc-${side}`}>
+      {(side === "earlier" ? [...dates].reverse() : dates).map((date) => {
+        const records = devicesAt(date);
+        const preview =
+          records.find((p) => deviceLane(p) === lane && p.imageUrl) ??
+          records.find((p) => p.imageUrl) ??
+          records[0];
+        return (
+          <button
+            key={date}
+            type="button"
+            className="tc-preview"
+            data-distant={date !== dates[0]}
+            aria-label={`Go to ${date}, ${records.length} ${records.length === 1 ? "device" : "devices"}`}
+            title={`${date} · ${preview.name}`}
+            onClick={() => selectYear(date)}
+          >
+            {preview.imageUrl && <CorridorImage device={preview} decorative />}
+            <span>{date}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Scene({
   year,
   lane,
@@ -108,6 +168,7 @@ function Scene({
   expandedLane,
   step,
   switchLane,
+  selectYear,
   activateCard,
 }: {
   year: number | null;
@@ -116,6 +177,7 @@ function Scene({
   expandedLane: Lane | null;
   step: (direction: number) => void;
   switchLane: (direction: number) => void;
+  selectYear: (year: number) => void;
   activateCard: (
     device: Product,
     grouped: boolean,
@@ -127,10 +189,32 @@ function Scene({
     id: number;
     y: number;
     x: number;
-    moved: boolean;
+    axis?: "x" | "y";
   } | null>(null);
   const swallowClick = useRef(false);
   const wheel = useRef({ distance: 0, last: 0 });
+  const previousYear = useRef(year);
+  useEffect(() => {
+    const previous = previousYear.current;
+    previousYear.current = year;
+    if (
+      previous === year ||
+      previous === null ||
+      year === null ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const direction = year < previous ? 1 : -1;
+    const stage = scene.current!;
+    // Move each arch one interval in depth so the corridor advances with the year.
+    stage.querySelectorAll<HTMLElement>(".tc-tunnel i").forEach((arch) => {
+      arch.getAnimations().forEach((animation) => animation.cancel());
+      arch.animate(
+        [{ translate: `0 0 ${-32 * direction}vw` }, { translate: "0 0 0" }],
+        { duration: 420, easing: "cubic-bezier(.2,.7,.2,1)" },
+      );
+    });
+  }, [year]);
   const stepRef = useRef(step);
   stepRef.current = step;
   useEffect(() => {
@@ -148,6 +232,18 @@ function Scene({
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.target === event.currentTarget &&
+      ["Enter", " "].includes(event.key)
+    ) {
+      event.preventDefault();
+      scene.current
+        ?.querySelector<HTMLButtonElement>(
+          '.tc-slot[data-current-lane="true"] button',
+        )
+        ?.click();
+      return;
+    }
     if (
       !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
     )
@@ -167,33 +263,39 @@ function Scene({
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      moved: false,
     };
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (!active || active.id !== event.pointerId) return;
-    const delta = active.y - event.clientY;
-    if (
-      Math.abs(delta) < 42 ||
-      (!active.moved && Math.abs(event.clientX - active.x) > Math.abs(delta))
-    )
-      return;
+    if (active.axis === "x") return;
+    const dy = active.y - event.clientY;
+    const dx = active.x - event.clientX;
+    if (!active.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 42) {
+      active.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (!active.axis) return;
+    const delta = active.axis === "x" ? dx : dy;
+    if (Math.abs(delta) < 42) return;
+    active.x = event.clientX;
     active.y = event.clientY;
-    active.moved = true;
     swallowClick.current = true;
     if (!event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.setPointerCapture(event.pointerId);
-    step(Math.sign(delta));
+    if (active.axis === "x") switchLane(Math.sign(delta));
+    else step(Math.sign(delta));
   };
   const finish = () => {
     drag.current = null;
   };
-  const rows =
+  const records = devicesAt(year);
+  const available = populatedLanes(records);
+  const position = year === null ? -1 : years.indexOf(year);
+  const earlier = year === null ? [] : years.slice(position + 1, position + 3);
+  const later =
     year === null
-      ? [null]
-      : [year, ...years.filter((y) => y < year).slice(0, 3)];
-
+      ? [latest]
+      : years.slice(Math.max(0, position - 2), position).reverse();
   return (
     <div
       className="tc-scene tc-interactive"
@@ -207,9 +309,11 @@ function Scene({
       onPointerMove={move}
       onPointerUp={finish}
       onPointerCancel={finish}
-      onLostPointerCapture={finish}
+      onLostPointerCapture={(event) => {
+        if (event.target === event.currentTarget) finish();
+      }}
       onPointerLeave={() => {
-        if (!drag.current?.moved) finish();
+        if (!drag.current?.axis) finish();
       }}
       onClickCapture={(event) => {
         if (swallowClick.current && event.detail !== 0) {
@@ -219,89 +323,125 @@ function Scene({
         }
       }}
     >
-      <div className="tc-floor" aria-hidden="true" />
-      <div className="tc-depth">
-        {rows.map((row, depth) => {
-          const records = devicesAt(row);
-          const available = populatedLanes(records);
-          const visibleLane =
-            available.find(({ name }) => name === lane) ?? available[0];
-          if (!visibleLane) return null;
-
-          return (
-            <div
-              key={row ?? "undated"}
-              className="tc-depth-row"
-              style={
-                {
-                  "--depth": depth,
-                  zIndex: rows.length - depth,
-                } as CSSProperties
-              }
+      <div className="tc-tunnel" aria-hidden="true">
+        <div className="tc-floor" />
+        <div className="tc-ceiling" />
+        {[0, 1, 2, 3, 4].map((depth) => (
+          <i key={depth} style={{ "--depth": depth } as CSSProperties} />
+        ))}
+      </div>
+      <div className="tc-gallery">
+        <div className="tc-horizon">
+          <YearPreviews
+            dates={earlier}
+            lane={lane}
+            side="earlier"
+            selectYear={selectYear}
+          />
+          <div className="tc-year" data-undated={year === null}>
+            <button
+              type="button"
+              disabled={!earlier.length}
+              aria-label="Go to an earlier year"
+              onClick={() => step(1)}
             >
-              <span className="tc-year-marker" aria-hidden="true">
-                {row ?? "Undated"}
-              </span>
-              {available.map(({ name }) => {
-                const options = records.filter((p) => deviceLane(p) === name);
-                const p =
-                  options.find((device) => device.id === focused?.id) ??
-                  options[0];
-                const grouped = options.length > 1;
-                const expanded = depth === 0 && expandedLane === name;
-                return (
-                  <div
-                    className="tc-slot"
-                    key={name}
-                    data-current-lane={name === visibleLane.name}
-                    style={laneStyle(name)}
-                  >
-                    <button
-                      type="button"
-                      className="tc-card"
-                      aria-label={`${p.name}, ${row ?? "year unconfirmed"}, ${name}${grouped ? `, browse ${options.length} devices` : ""}`}
-                      aria-current={p.id === focused?.id ? "true" : undefined}
-                      aria-expanded={grouped ? expanded : p.id === focused?.id}
-                      aria-controls={
-                        expanded
-                          ? "tc-lane-devices"
-                          : p.id === focused?.id && !grouped
-                            ? "tc-focus"
-                            : undefined
-                      }
-                      onClick={(event) =>
-                        activateCard(p, grouped, event.currentTarget)
-                      }
-                    >
-                      <CorridorImage device={p} decorative />
-                      <span className="tc-card-caption">
-                        <small>
-                          {name}
-                          {grouped && (
-                            <>
-                              {" · "}
-                              {options.length} devices{" "}
-                              <span aria-hidden="true">
-                                {expanded ? "▴" : "▾"}
-                              </span>
-                            </>
-                          )}
-                        </small>
-                        <strong>{p.name}</strong>
-                      </span>
-                    </button>
-                  </div>
-                );
-              })}
+              ‹
+            </button>
+            <div aria-live="polite" aria-atomic="true">
+              <strong key={year ?? "undated"}>{year ?? "Undated"}</strong>
+              <small>
+                {records.length} {records.length === 1 ? "device" : "devices"}
+              </small>
             </div>
-          );
-        })}
+            <button
+              type="button"
+              disabled={!later.length}
+              aria-label="Go to a later year"
+              onClick={() => step(-1)}
+            >
+              ›
+            </button>
+          </div>
+          <YearPreviews
+            dates={later}
+            lane={lane}
+            side="later"
+            selectYear={selectYear}
+          />
+        </div>
+        <div
+          className="tc-depth-row"
+          role="group"
+          aria-label={`Devices · ${year ?? "Undated"}`}
+        >
+          {available.map(({ name }) => {
+            const options = records.filter((p) => deviceLane(p) === name);
+            const p =
+              options.find((device) => device.id === focused?.id) ?? options[0];
+            const grouped = options.length > 1;
+            const expanded = expandedLane === name;
+            return (
+              <div
+                className="tc-slot"
+                key={name}
+                data-current-lane={name === lane}
+                style={laneStyle(name)}
+              >
+                <button
+                  type="button"
+                  className="tc-card"
+                  aria-label={`${p.name}, ${year ?? "year unconfirmed"}, ${name}${grouped ? `, browse ${options.length} devices` : ""}`}
+                  aria-current={p.id === focused?.id ? "true" : undefined}
+                  aria-expanded={grouped ? expanded : p.id === focused?.id}
+                  aria-controls={
+                    expanded
+                      ? "tc-lane-devices"
+                      : p.id === focused?.id && !grouped
+                        ? "tc-focus"
+                        : undefined
+                  }
+                  onClick={(event) =>
+                    activateCard(p, grouped, event.currentTarget)
+                  }
+                >
+                  <span
+                    className="tc-photo"
+                    key={p.id}
+                    style={
+                      p.imageUrl
+                        ? ({
+                            "--tc-image": `url("${p.imageUrl}")`,
+                          } as CSSProperties)
+                        : undefined
+                    }
+                  >
+                    <CorridorImage device={p} decorative />
+                  </span>
+                  <span className="tc-card-caption">
+                    <small>
+                      <span className="tc-card-lane">{name}</span>
+                      <span className="tc-card-action">
+                        {grouped ? `${options.length} devices` : "Details"}
+                        <span aria-hidden="true">
+                          {grouped ? (expanded ? "⌃" : "⌄") : "↗"}
+                        </span>
+                      </span>
+                    </small>
+                    <strong>{p.name}</strong>
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
       <p id="tc-gesture-help">
         <span className="tc-desktop-help">
-          Scroll or drag to travel · ↑ ↓ years · ← → lanes
+          Scroll to travel · ↑ ↓ years · ← → lanes · Enter to explore
         </span>
-        <span className="tc-mobile-help">Swipe up to go back in time</span>
+        <span className="tc-mobile-help">
+          Swipe up for earlier years · Swipe sideways for lanes
+        </span>
       </p>
     </div>
   );
@@ -323,6 +463,28 @@ function LaneDevices({
   close: () => void;
 }) {
   const firstDevice = useRef<HTMLButtonElement>(null);
+  const strip = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const updateEdges = () => {
+    const list = strip.current;
+    if (!list) return;
+    const start = list.scrollLeft < 1;
+    const end = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
+    setEdges((previous) =>
+      previous.start === start && previous.end === end
+        ? previous
+        : { start, end },
+    );
+  };
+  useEffect(() => {
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(strip.current!);
+    return () => observer.disconnect();
+  }, [lane, year]);
+  const scrollDevices = (direction: number) => {
+    const list = strip.current!;
+    list.scrollBy({ left: direction * list.clientWidth * 0.85 });
+  };
   useEffect(() => {
     firstDevice.current?.focus({ preventScroll: true });
   }, [lane, year]);
@@ -340,6 +502,28 @@ function LaneDevices({
         <h2>
           {lane} · {year ?? "Undated"} <small>{devices.length} devices</small>
         </h2>
+        {(!edges.start || !edges.end) && (
+          <div className="tc-row-arrows">
+            <button
+              type="button"
+              className="tc-dismiss"
+              aria-label="Previous devices"
+              disabled={edges.start}
+              onClick={() => scrollDevices(-1)}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="tc-dismiss"
+              aria-label="More devices"
+              disabled={edges.end}
+              onClick={() => scrollDevices(1)}
+            >
+              ›
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="tc-dismiss"
@@ -349,7 +533,12 @@ function LaneDevices({
           ×
         </button>
       </div>
-      <ul className="tc-lane-devices" key={`${year}-${lane}`}>
+      <ul
+        className="tc-lane-devices"
+        ref={strip}
+        onScroll={updateEdges}
+        key={`${year}-${lane}`}
+      >
         {devices.map((device, index) => {
           const active = device.id === focused?.id;
           return (
@@ -358,6 +547,7 @@ function LaneDevices({
                 ref={index === 0 ? firstDevice : undefined}
                 type="button"
                 className="tc-card"
+                title={device.name}
                 aria-expanded={active}
                 aria-controls={active ? "tc-focus" : undefined}
                 onClick={(event) => activateDevice(device, event.currentTarget)}
@@ -452,10 +642,20 @@ export default function TimeCorridor() {
       ? []
       : peers.filter((p) => deviceLane(p) === name).slice(0, 1),
   );
-  const decade = decades.find(
-    (item) => year !== null && year >= item.year && year < item.year + 10,
-  );
   const term = query.trim().toLowerCase();
+  useEffect(() => {
+    if (!term) return;
+    const dismiss = (event: Event) => {
+      if (!searchInput.current?.parentElement?.contains(event.target as Node))
+        setQuery("");
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [term]);
   const matches = term
     ? products.filter((p) =>
         `${p.name} ${productFamily(p)} ${p.year ?? "unconfirmed"} ${p.aliases?.join(" ") ?? ""} ${hardwareSearchText(p)}`
@@ -587,7 +787,10 @@ export default function TimeCorridor() {
             event.defaultPrevented
           )
             return;
-          if (focused) closeFocus();
+          if (query) {
+            setQuery("");
+            searchInput.current?.focus();
+          } else if (focused) closeFocus();
           else if (expandedLane) closeLane();
         }}
       >
@@ -607,12 +810,14 @@ export default function TimeCorridor() {
               id="tc-search"
               type="search"
               value={query}
-              placeholder="Search devices"
+              placeholder="Search"
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape" && query) {
+                if (e.key === "ArrowDown" && matches.length) {
                   e.preventDefault();
-                  setQuery("");
+                  document
+                    .querySelector<HTMLButtonElement>("#tc-results button")
+                    ?.focus();
                 }
               }}
               aria-controls={term ? "tc-results" : undefined}
@@ -681,18 +886,6 @@ export default function TimeCorridor() {
           />
         ) : (
           <>
-            <div className="tc-year" aria-live="polite">
-              <strong>{year ?? "Undated"}</strong>
-              {!atYear.length ? (
-                <p>No devices catalogued in {year}.</p>
-              ) : (
-                <small>
-                  {decade
-                    ? `${decade.year}s · ${decade.count} devices`
-                    : `${undatedCount} unconfirmed years`}
-                </small>
-              )}
-            </div>
             <Scene
               year={year}
               lane={lane}
@@ -700,6 +893,7 @@ export default function TimeCorridor() {
               expandedLane={expandedLane}
               step={step}
               switchLane={switchLane}
+              selectYear={selectYear}
               activateCard={activateCard}
             />
             {expandedLane && (
@@ -798,24 +992,6 @@ export default function TimeCorridor() {
                     {item.name}
                   </button>
                 ))}
-              </div>
-              <div className="tc-year-controls">
-                <button
-                  type="button"
-                  aria-label="Go to an earlier year"
-                  disabled={year === null || year <= earliest}
-                  onClick={() => step(1)}
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  aria-label="Go to a later year"
-                  disabled={year === latest}
-                  onClick={() => step(-1)}
-                >
-                  →
-                </button>
               </div>
             </div>
             <Timeline year={year} selectYear={selectYear} />

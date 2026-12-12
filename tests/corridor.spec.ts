@@ -44,7 +44,9 @@ test("corridor supports keyboard travel, decade jumps, undated records and grid 
   const softCard = stage.getByRole("button", {
     name: /SoftCard, 1980, Compute/,
   });
-  await expect(stage.getByRole("button")).toHaveCount(1);
+  await expect(
+    stage.getByRole("group", { name: "Devices · 1980" }).getByRole("button"),
+  ).toHaveCount(1);
   const cardBox = (await softCard.boundingBox())!;
   const stageBox = (await stage.boundingBox())!;
   expect(
@@ -53,6 +55,10 @@ test("corridor supports keyboard travel, decade jumps, undated records and grid 
   await expect(
     page.getByRole("button", { name: "Mobile", exact: true }),
   ).toHaveCount(0);
+  await year.press("ArrowUp");
+  await expect(year).toHaveValue("1983");
+  await year.press("ArrowDown");
+  await expect(year).toHaveValue("1980");
   await softCard.click();
   await expect(focus.getByRole("heading", { name: /SoftCard/ })).toBeVisible();
   await softCard.click();
@@ -80,6 +86,35 @@ test("corridor supports keyboard travel, decade jumps, undated records and grid 
   await page.getByRole("link", { name: "Collection", exact: true }).click();
   await expect(page).toHaveURL(/\/#collection$/);
   await expect(page.locator(".product-card")).toHaveCount(24);
+});
+
+test("year previews and lane shortcuts navigate without obscuring the current devices", async ({
+  page,
+}) => {
+  await page.goto("/corridor/");
+  const stage = page.getByRole("region", { name: "Time corridor stage" });
+  const timeline = page.getByRole("slider", { name: "Timeline year" });
+  const preview = stage.getByRole("button", { name: /Go to 2014,/ });
+  const cards = stage.getByRole("group", { name: "Devices · 2015" });
+  expect(
+    await preview.evaluate((button) => button.getBoundingClientRect().bottom),
+  ).toBeLessThan((await cards.boundingBox())!.y);
+  await preview.click();
+  await expect(timeline).toHaveValue("2014");
+  await stage.getByRole("button", { name: "Go to a later year" }).click();
+  await expect(timeline).toHaveValue("2015");
+  await stage.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const row = page.getByRole("region", { name: "Mobile devices in 2015" });
+  await expect(row).toBeVisible();
+  await row.getByRole("button", { name: "More devices" }).click();
+  await expect
+    .poll(() => row.getByRole("list").evaluate((list) => list.scrollLeft))
+    .toBeGreaterThan(0);
+  await stage.getByRole("button", { name: "Go to an earlier year" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(timeline).toHaveValue("2014");
 });
 
 test("a multi-device lane opens its same-year row before showing details", async ({
@@ -251,5 +286,27 @@ test("mobile shows one lane and swiping up travels to an earlier year", async ({
     stage.getByRole("button", { name: /Surface Pro 3, 2014, Compute/ }),
   ).toBeVisible();
   await expect(focus).toHaveCount(0);
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 245, y: 495 }],
+  });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 180, y: 496 }],
+  });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 100, y: 497 }],
+  });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(
+    page.getByRole("button", { name: "Mobile", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("slider", { name: "Timeline year" })).toHaveValue(
+    "2014",
+  );
   await context.close();
 });
