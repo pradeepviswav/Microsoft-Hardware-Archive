@@ -77,34 +77,37 @@ test("comparison requires two, limits to three, and closes by keyboard", async (
   ).toBeFocused();
 });
 
-test("product detail has source, focus trap, Escape, and focus restoration", async ({
+test("full device pages preserve filters, saved items and comparisons", async ({
   page,
 }) => {
   await page.goto("/");
-  const trigger = page.getByRole("button", {
-    name: "Quick view Surface Pro 12-inch (2nd Edition)",
-    exact: true,
-  });
-  await trigger.click();
-  const dialog = page.getByRole("dialog");
+  const search = page.getByRole("textbox", { name: "Search devices" });
+  await search.fill("Surface Pro 12-inch (2nd Edition)");
+  const card = page.locator(".product-card");
+  const path = await card.locator(".card-title").getAttribute("href");
+  await expect(card.locator(".record-link")).toHaveAttribute("href", path!);
+  await expect(card.locator(".image-open")).toHaveAttribute("href", path!);
+  await card.locator(".image-open").click();
+  await expect(page).toHaveURL(path!);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    dialog.getByRole("link", { name: /Microsoft Devices Blog/ }),
+    page
+      .locator("#sources")
+      .getByRole("link", { name: /Microsoft Devices Blog/ }),
   ).toHaveAttribute("href", /2026\/09\/23/);
-  await dialog.getByRole("button", { name: "Close dialog" }).focus();
-  await page.keyboard.press("Shift+Tab");
-  await expect(
-    dialog.getByRole("link", { name: "Original image source" }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
-    dialog.getByRole("button", { name: "Close dialog" }),
-  ).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await page.keyboard.press("/");
-  await expect(
-    page.getByRole("textbox", { name: "Search devices" }),
-  ).toBeFocused();
+  await expect(page.getByRole("table")).toContainText("80 TOPS");
+  await page.locator("[data-selection=archive-saved]").click();
+  await page.locator("[data-selection=archive-comparison]").click();
+  await page.goBack();
+  await expect(search).toHaveValue("Surface Pro 12-inch (2nd Edition)");
+  await expect(card.locator(".save-button")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(card.locator(".compare-button")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("all local product images load, and failed images have a usable fallback", async ({
@@ -132,9 +135,9 @@ test("all local product images load, and failed images have a usable fallback", 
   await page.getByRole("textbox", { name: "Search devices" }).fill("1983");
   await expect(page.getByText("Image unavailable")).toBeVisible();
   await page
-    .getByRole("button", { name: "View Microsoft Mouse", exact: true })
+    .getByRole("link", { name: "View Microsoft Mouse", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator("#diagrams")).toContainText("Image unavailable");
 });
 
 test("mobile grid, list, dark mode and comparison have no page overflow", async ({

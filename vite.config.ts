@@ -11,8 +11,21 @@ export default defineConfig({
     {
       name: "archive-dev-routes",
       configureServer(server) {
-        server.middlewares.use((request, _response, next) => {
+        server.middlewares.use(async (request, response, next) => {
           const url = new URL(request.url || "/", "http://localhost");
+          if (url.pathname.startsWith("/devices/")) {
+            try {
+              const { developmentRecord } =
+                await server.ssrLoadModule("/seo/render.tsx");
+              const html = developmentRecord(url.pathname, url.origin);
+              if (!html) return next();
+              response.setHeader("Content-Type", "text/html; charset=utf-8");
+              response.end(html);
+            } catch (error) {
+              next(error);
+            }
+            return;
+          }
           const page = url.pathname.match(/^\/browse\/page\/(\d+)\/$/);
           // Only known generated browse routes get the app during development.
           // Production serves their pre-rendered files and keeps genuine 404s.

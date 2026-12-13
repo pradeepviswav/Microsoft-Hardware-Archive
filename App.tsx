@@ -25,13 +25,21 @@ const years = products
 const firstYear = Math.min(...years);
 const lastYear = Math.max(...years);
 const formatYear = (product: Product) => product.year ?? "Year unconfirmed";
-function readSaved<T>(key: string, fallback: T): T {
+function readSelection(key: string) {
   try {
-    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
-  } catch {
-    return fallback;
-  }
+    const storage =
+      key === "archive-comparison" ? sessionStorage : localStorage;
+    const values = JSON.parse(storage.getItem(key) || "[]");
+    if (Array.isArray(values))
+      return [
+        ...new Set<number>(
+          values.filter((id) => products.some((p) => p.id === id)),
+        ),
+      ];
+  } catch {}
+  return [];
 }
+const readComparison = () => readSelection("archive-comparison").slice(0, 3);
 export default function App({
   initialBrowse = defaults,
 }: { initialBrowse?: BrowseState } = {}) {
@@ -66,15 +74,36 @@ export default function App({
     ),
   ].sort();
   const [saved, setSaved] = useState<number[]>(() =>
-    readSaved<unknown>("archive-saved", []) instanceof Array
-      ? readSaved<unknown[]>("archive-saved", []).filter(
-          (id): id is number => typeof id === "number",
-        )
-      : [],
+    readSelection("archive-saved"),
   );
-  const [compare, setCompare] = useState<number[]>([]);
-  const [detail, setDetail] = useState<Product | null>(null);
+  const [compare, setCompare] = useState<number[]>(readComparison);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("archive-comparison", JSON.stringify(compare));
+    } catch {}
+  }, [compare]);
+  useEffect(() => {
+    // Back/forward cache may restore a snapshot from before the device page changed.
+    const refresh = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setCompare(readComparison());
+      setSaved(readSelection("archive-saved"));
+    };
+    window.addEventListener("pageshow", refresh);
+    return () => window.removeEventListener("pageshow", refresh);
+  }, []);
   const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonRecords, setComparisonRecords] = useState<Product[]>();
+  useEffect(() => {
+    if (!comparisonOpen || comparisonRecords) return;
+    import("./data/inventory")
+      .then(({ inventory }) => setComparisonRecords(inventory))
+      .catch(() =>
+        setMessage(
+          "Extended specifications could not load. Showing the collection summaries.",
+        ),
+      );
+  }, [comparisonOpen, comparisonRecords]);
   const [about, setAbout] = useState(false);
   const [message, setMessage] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -145,7 +174,9 @@ export default function App({
     return () => window.removeEventListener("keydown", clear);
   }, [browse.view]);
   const hero = products.find((p) => p.id === 24)!;
-  const selected = compare.map((id) => products.find((p) => p.id === id)!);
+  const selected = compare.map((id) =>
+    (comparisonRecords ?? products).find((p) => p.id === id)!,
+  );
   return (
     <>
       <a href="#collection" className="skip-link">
@@ -189,9 +220,9 @@ export default function App({
               <span>{products.length} devices. Countless possibilities.</span>
             </div>
           </div>
-          <button
+          <a
             className="hero-feature"
-            onClick={() => setDetail(hero)}
+            href={productPath(hero)}
             aria-label={`Explore ${hero.name}`}
           >
             <img src={hero.imageUrl} alt="Surface Laptop 13-inch" />
@@ -204,7 +235,7 @@ export default function App({
                 <Arrow />
               </span>
             </span>
-          </button>
+          </a>
         </section>
         <section className="archive-strip" aria-label="Archive highlights">
           <div>
@@ -218,9 +249,9 @@ export default function App({
           <div>
             <span className="live-dot" />
             <span>
-              Recent additions researched
+              Catalogue reviewed
               <br />
-              <b>9 November 2026</b>
+              <b>13 December 2026</b>
             </span>
           </div>
           <a
@@ -517,13 +548,13 @@ export default function App({
                       <div
                         className={`product-image family-${p.category.toLowerCase().replaceAll(" ", "-")}`}
                       >
-                        <button
+                        <a
                           className="image-open"
-                          onClick={() => setDetail(p)}
+                          href={productPath(p)}
                           aria-label={`View ${p.name}`}
                         >
                           <Picture product={p} />
-                        </button>
+                        </a>
                         <span className="year-tag">{formatYear(p)}</span>
                         {p.imageKind === "diagram" && (
                           <span className="image-kind">Support diagram</span>
@@ -553,16 +584,18 @@ export default function App({
                           </a>
                         </h3>
                         <p>{p.description}</p>
-                        <button
-                          className="record-link quick-view"
-                          onClick={() => setDetail(p)}
-                          aria-label={`Quick view ${p.name}`}
+                        <a
+                          className="record-link"
+                          href={productPath(p)}
+                          aria-label={`Full specifications for ${p.name}`}
                         >
-                          Quick view
-                        </button>
+                          Full specifications
+                        </a>
                         <div className="card-bottom">
                           <span>
-                            {p.source ? "Source linked" : "Historical entry"}
+                            {p.imageKind === "diagram"
+                              ? "Support diagram"
+                              : "Photo credit on page"}
                           </span>
                           <button
                             className="compare-button"
@@ -693,105 +726,6 @@ export default function App({
       <div className="toast" role="status">
         {message}
       </div>
-      {detail && (
-        <Modal title={detail.name} onClose={() => setDetail(null)}>
-          <div className="detail-image">
-            <Picture product={detail} eager />
-          </div>
-          <div className="detail-content">
-            <div className="eyebrow">
-              {detail.category} / {productFamily(detail)} / {formatYear(detail)}
-            </div>
-            <h2>{detail.name}</h2>
-            <p>{detail.description}</p>
-            {Object.keys(recordedSpecifications(detail)).length > 0 && (
-              <dl className="spec-list">
-                {Object.entries(recordedSpecifications(detail)).map(
-                  ([key, value]) => (
-                    <div key={key}>
-                      <dt>{key}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ),
-                )}
-              </dl>
-            )}
-            <div className="detail-actions">
-              <button
-                className="primary"
-                onClick={() => toggleSaved(detail.id)}
-              >
-                {saved.includes(detail.id)
-                  ? "♥ Saved to your collection"
-                  : "♡ Save to your collection"}
-              </button>
-              <button
-                className="secondary"
-                disabled={compare.length === 3 && !compare.includes(detail.id)}
-                onClick={() => toggleCompare(detail.id)}
-              >
-                {compare.includes(detail.id)
-                  ? "✓ In comparison"
-                  : "＋ Add to comparison"}
-              </button>
-            </div>
-            {detail.source ? (
-              <div className="source-note">
-                <span className="eyebrow">SOURCES &amp; SPECIFICATIONS</span>
-                <a href={detail.source.url} target="_blank" rel="noreferrer">
-                  {detail.source.title} <Arrow />
-                </a>
-                {detail.additionalSources?.map((source) => (
-                  <a
-                    key={source.url}
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {source.title} <Arrow />
-                  </a>
-                ))}
-                <small>
-                  Research date: {detail.researchedAt || "Not recorded"} ·{" "}
-                  {detail.dateLabel || "Release year shown above"}
-                </small>
-              </div>
-            ) : (
-              <div className="source-note">
-                <small>
-                  Historical entry from the original collection. Details have
-                  not been independently reverified in this refresh.
-                </small>
-              </div>
-            )}
-            {detail.imageNote && (
-              <p className="image-note">{detail.imageNote}</p>
-            )}
-            {detail.imageUrl && (
-              <p className="image-credit">
-                Image:{" "}
-                {detail.imageCredit ||
-                  "Wikimedia Commons (original archive image)"}
-                .{" "}
-                {detail.imageSource && (
-                  <a href={detail.imageSource} target="_blank" rel="noreferrer">
-                    Original image source
-                  </a>
-                )}{" "}
-                {detail.imageLicense && (
-                  <a
-                    href={detail.imageLicense}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    License
-                  </a>
-                )}
-              </p>
-            )}
-          </div>
-        </Modal>
-      )}
       {comparisonOpen && (
         <Modal
           title="Compare devices"
@@ -812,7 +746,7 @@ export default function App({
                       <div className="table-image">
                         <Picture product={p} />
                       </div>
-                      {p.name}
+                      <a href={productPath(p)}>{p.name}</a>
                     </th>
                   ))}
                 </tr>

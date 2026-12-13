@@ -351,3 +351,9 @@ Microsoft manufacturer illustrations from the indicated publications and support
 - **Microsoft LifeCam Show**. `/images/peripheral-audit/lifecam-show.webp`. Product illustration from printed page 45. [Microsoft · 2008 Hardware buyer’s guide](https://download.microsoft.com/download/2/7/2/272DF0DA-5CBD-46CB-B1F2-0780251202E4/LM_KIT_08_BOOKLET_FG_HR.pdf)
 - **Microsoft Wireless Desktop 900**. `/images/peripheral-audit/wireless-desktop-900.webp`. Manufacturer illustration taken from the first page of the data sheet. [Microsoft · official technical data sheet](https://download.microsoft.com/download/7/A/2/7A2A35DD-7FA8-4EAC-8A41-F47884AB8783/TDS_WirelessDesktop900.pdf)
 - **Microsoft Basic Optical Mouse v2.0**. `/images/peripheral-audit/basic-optical-mouse-v2.webp`. Manufacturer illustration taken from the first page of the data sheet. [Microsoft · official technical data sheet](https://download.microsoft.com/download/A/E/B/AEB70318-6FE3-48C7-863B-5BFB3BED1FD4/TDS_BasicOpticalMouseUSBV2.0.pdf)
+
+## December 2026 device page review
+
+[Reference media](data/reference-media.json) lists the 73 added images by product ID, including attribution, original page, local file and available licence. The collection and device pages use the same local WebP files. The credit on each device page identifies the source of the illustration. A marketplace listing documents the pictured item and is separate from the technical references. Some photographs show original packaging or a particular configuration, as noted in the caption.
+
+Attribution does not grant reuse rights. Check with the original rightsholder before further distribution where a licence is absent. Earlier gap reports describe the collection on their respective review dates.

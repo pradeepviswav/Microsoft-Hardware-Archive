@@ -1,3 +1,4 @@
+import Specifications from "./Specifications";
 import TimeCorridor from "../components/TimeCorridor";
 import React from "react";
 import { renderToString, renderToStaticMarkup } from "react-dom/server";
@@ -65,17 +66,37 @@ const shell = (children: React.ReactNode) =>
         Skip to content
       </a>
       <header className="site-header">
-        <a className="brand" href="/">
-          {siteName}
+        <a className="brand" href="/" aria-label="Hardware Archive home">
+          <span className="brand-mark" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            Microsoft
+            <br />
+            <strong>Hardware Archive</strong>
+          </span>
         </a>
         <nav aria-label="Main navigation">
           <a href="/#collection">Interactive collection</a>
+          <a href="/?saved=1#collection">Saved</a>
           <a href="/catalogue/">All devices</a>
           <a href={corridorPath}>Time Corridor</a>
           <a href="/catalogue/#categories">Categories</a>
           <a href="/catalogue/#families">Families</a>
           <a href="/catalogue/#decades">Decades</a>
         </nav>
+        <button
+          type="button"
+          hidden
+          className="theme-toggle"
+          data-theme-toggle
+          aria-label="Switch theme"
+        >
+          ◐
+        </button>
       </header>
       <main id="record-content" className="static-content">
         {children}
@@ -180,7 +201,8 @@ export function renderPages(origin: string): Page[] {
     ],
   });
   const corridorTitle = `Time Corridor — Hardware across the decades | ${siteName}`;
-  const corridorDescription = "Explore Microsoft hardware by year across Compute, Mobile, Play and Input, with archive photos and links to complete device records.";
+  const corridorDescription =
+    "Explore Microsoft hardware by year across Compute, Mobile, Play and Input, with archive photos and links to complete device records.";
   pages.push({
     path: corridorPath,
     title: corridorTitle,
@@ -188,8 +210,16 @@ export function renderPages(origin: string): Page[] {
     body: renderToString(<TimeCorridor />),
     interactive: true,
     schema: [
-      { "@type": "WebPage", name: corridorTitle, url: origin + corridorPath, description: corridorDescription },
-      breadcrumbSchema(origin, [{ name: siteName, path: "/" }, { name: "Time Corridor", path: corridorPath }]),
+      {
+        "@type": "WebPage",
+        name: corridorTitle,
+        url: origin + corridorPath,
+        description: corridorDescription,
+      },
+      breadcrumbSchema(origin, [
+        { name: siteName, path: "/" },
+        { name: "Time Corridor", path: corridorPath },
+      ]),
     ],
   });
   const count = Math.ceil(products.length / PAGE_SIZE);
@@ -305,274 +335,7 @@ export function renderPages(origin: string): Page[] {
         (p) => p.year !== null && p.year >= decade && p.year < decade + 10,
       ),
     );
-  for (const p of products) {
-    const path = productPath(p),
-      family = productFamily(p),
-      trail = [
-        { name: "Home", path: "/" },
-        { name: p.category, path: categoryPath(p.category) },
-        { name: p.name, path },
-      ];
-    const lineage = products
-      .filter((other) => productFamily(other) === family)
-      .sort(
-        (a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.id - b.id,
-      );
-    const position = lineage.findIndex((other) => other.id === p.id);
-    const previous = lineage[position - 1],
-      next = lineage[position + 1];
-    const related = lineage.filter((other) => other.id !== p.id);
-    const cite = citations(p, origin);
-    const evidence = sources(p);
-    const brand =
-      p.manufacturer ||
-      (p.name.startsWith("Samsung")
-        ? "Samsung"
-        : p.name.startsWith("Nokia")
-          ? "Nokia"
-          : p.name.includes("HTC")
-            ? "HTC"
-            : "Microsoft");
-    pages.push({
-      path,
-      title: `${p.name}${p.year === null ? "" : ` (${p.year})`} — Specs & History | ${siteName}`,
-      description: p.description,
-      image: p.imageUrl,
-      modified: p.researchedAt || p.addedAt,
-      record: true,
-      body: shell(
-        <article>
-          {crumbs(trail)}
-          <div className="eyebrow">
-            <a href={familyPath(family)}>{family}</a>
-          </div>
-          <section id="overview">
-            <h1>
-              {p.name}
-              {p.year !== null && (
-                <span className="record-year"> ({p.year})</span>
-              )}
-            </h1>
-            <p className="static-intro">{p.description}</p>
-            {p.dateLabel && <p>{p.dateLabel}</p>}
-            <p>
-              <a href={markdownPath(p)}>Read this entry as Markdown</a>
-            </p>
-          </section>
-          <nav className="record-sections" aria-label="Entry sections">
-            <a href="#overview">Overview</a>
-            <a href="#specifications">Specifications</a>
-            <a href="#diagrams">Images &amp; diagrams</a>
-            <a href="#sources">Sources</a>
-            <a href="#citation">Cite this entry</a>
-          </nav>
-          <section id="specifications">
-            <h2>Recorded specifications</h2>
-            <table className="record-specs">
-              <tbody>
-                {Object.entries({
-                  "Introduction / release year": year(p),
-                  Category: p.category,
-                  "Product family": family,
-                  ...recordedSpecifications(p),
-                }).map(([label, value]) => (
-                  <tr key={label}>
-                    <th scope="row">{label}</th>
-                    <td>{value}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p>
-              {p.dateLabel ||
-                "Exact release date has not been recorded; the year refers to introduction or release and may vary by region."}
-            </p>
-          </section>
-          <section id="diagrams">
-            <h2>Images &amp; diagrams</h2>
-            <figure className="record-photo">
-              {image(p, true)}
-              {p.imageUrl && (
-                <figcaption>
-                  {p.imageNote}
-                  {p.imageCredit && ` Image: ${p.imageCredit}. `}
-                  {p.imageSource && (
-                    <a href={p.imageSource}>Original image source</a>
-                  )}{" "}
-                  {p.imageLicense && <a href={p.imageLicense}>Image license</a>}
-                </figcaption>
-              )}
-            </figure>
-          </section>
-          <section id="sources">
-            <h2>Research sources</h2>
-            {evidence.length ? (
-              <ul>
-                {evidence.map((s) => (
-                  <li key={s!.url}>
-                    <a href={s!.url}>{s!.title}</a>
-                    {s!.kind && <span> · {s!.kind}</span>}
-                    {s!.publishedAt && (
-                      <span>
-                        {" "}
-                        · Published{" "}
-                        <time dateTime={s!.publishedAt}>{s!.publishedAt}</time>
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>
-                This historical description comes from the original archive and
-                has not been independently reverified. Additional specifications
-                have not been recorded.
-              </p>
-            )}
-            {researchDate(p) && (
-              <p>
-                Research date:{" "}
-                <time dateTime={researchDate(p)!}>{researchDate(p)}</time>.
-              </p>
-            )}
-          </section>
-          <section id="citation">
-            <h2>Cite this entry</h2>
-            <p>
-              Research date: {researchDate(p) || "Not recorded"}. Research dates
-              are not release dates or source publication dates.
-            </p>
-            <details open>
-              <summary>Markdown citation</summary>
-              <pre id="citation-markdown">
-                <code>{cite.markdown}</code>
-              </pre>
-              <button hidden data-copy="citation-markdown">
-                Copy Markdown citation
-              </button>
-            </details>
-            <details>
-              <summary>BibTeX citation</summary>
-              <pre id="citation-bibtex">
-                <code>{cite.bibtex}</code>
-              </pre>
-              <button hidden data-copy="citation-bibtex">
-                Copy BibTeX citation
-              </button>
-            </details>
-            <p id="citation-status" role="status" aria-live="polite" />
-          </section>
-          {(p.predecessor || p.successor) && (
-            <section aria-label="Documented model relationships">
-              <h2>Documented model relationships</h2>
-              {[
-                ["Predecessor", p.predecessor],
-                ["Successor", p.successor],
-              ].map(([label, id]) => {
-                const other = products.find((other) => other.id === id);
-                return other ? (
-                  <p key={String(label)}>
-                    {label}: <a href={productPath(other)}>{other.name}</a>
-                  </p>
-                ) : null;
-              })}
-            </section>
-          )}
-          <nav
-            className="family-navigation"
-            aria-label="Browse this product family"
-          >
-            <p>
-              Chronological browsing within {family}. Records with unknown years
-              appear last. Adjacent entries are not necessarily direct
-              predecessors or successors.
-            </p>
-            {previous && (
-              <a rel="prev" href={productPath(previous)}>
-                ← {previous.name} ({year(previous)})
-              </a>
-            )}
-            {next && (
-              <a rel="next" href={productPath(next)}>
-                {next.name} ({year(next)}) →
-              </a>
-            )}
-            <small>Use ← / → keys when focus is outside controls.</small>
-          </nav>
-          <p>
-            This is a historical reference, not a current availability or
-            support guarantee.
-          </p>
-          <p>
-            <a href={categoryPath(p.category)}>Browse all {p.category}</a> ·{" "}
-            <a href={familyPath(family)}>Explore the {family} family</a>
-            {p.year !== null && (
-              <>
-                {" "}
-                ·{" "}
-                <a href={eraPath(Math.floor(p.year / 10) * 10)}>
-                  More {Math.floor(p.year / 10) * 10}s hardware
-                </a>
-              </>
-            )}
-          </p>
-          {related.length > 0 && (
-            <section>
-              <h2>Related {family} devices</h2>
-              <ul>
-                {related.map((other) => (
-                  <li key={other.id}>
-                    <a href={productPath(other)}>{other.name}</a> ·{" "}
-                    {year(other)}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <p>
-            <a className="primary" href="/#collection">
-              Search and compare in the interactive collection
-            </a>
-          </p>
-        </article>,
-      ),
-      schema: [
-        {
-          "@type": "WebPage",
-          "@id": origin + path,
-          name: p.name,
-          url: origin + path,
-          description: p.description,
-          ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
-          mainEntity: {
-            "@type": "Product",
-            name: p.name,
-            description: p.description,
-            category: p.category,
-            model: p.name,
-            ...(p.launchDate ? { releaseDate: p.launchDate } : {}),
-            brand: { "@type": "Brand", name: brand },
-            url: origin + path,
-            ...(p.imageUrl ? { image: new URL(p.imageUrl, origin).href } : {}),
-            additionalProperty: Object.entries(recordedSpecifications(p)).map(
-              ([name, value]) => ({ "@type": "PropertyValue", name, value }),
-            ),
-          },
-        },
-        {
-          "@type": "TechArticle",
-          "@id": origin + path + "#article",
-          headline: p.name,
-          description: p.description,
-          url: origin + path,
-          ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
-          citation: evidence.map((source) => source!.url),
-          about: { "@type": "Product", name: p.name },
-        },
-        breadcrumbSchema(origin, trail),
-      ],
-    });
-  }
+  for (const p of inventory) pages.push(devicePage(p, origin));
   pages.push({
     path: "/404.html",
     title: `Page not found | ${siteName}`,
@@ -591,8 +354,313 @@ export function renderPages(origin: string): Page[] {
   return pages;
 }
 
+function devicePage(p: Product, origin: string): Page {
+  const path = productPath(p),
+    family = productFamily(p),
+    trail = [
+      { name: "Home", path: "/" },
+      { name: p.category, path: categoryPath(p.category) },
+      { name: p.name, path },
+    ];
+  const lineage = products
+    .filter((other) => productFamily(other) === family)
+    .sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || a.id - b.id);
+  const position = lineage.findIndex((other) => other.id === p.id);
+  const previous = lineage[position - 1],
+    next = lineage[position + 1];
+  const related = lineage.filter((other) => other.id !== p.id);
+  const cite = citations(p, origin);
+  const evidence = sources(p);
+  const brand =
+    p.manufacturer ||
+    (p.name.startsWith("Samsung")
+      ? "Samsung"
+      : p.name.startsWith("Nokia")
+        ? "Nokia"
+        : p.name.includes("HTC")
+          ? "HTC"
+          : "Microsoft");
+  return {
+    path,
+    title: `${p.name}${p.year === null ? "" : ` (${p.year})`} — Specs & History | ${siteName}`,
+    description: p.description,
+    image: p.imageUrl,
+    modified: p.researchedAt || p.addedAt,
+    record: true,
+    body: shell(
+      <article className="record" data-device-id={p.id}>
+        {crumbs(trail)}
+        <section className="record-hero" id="overview">
+          <div>
+            <div className="eyebrow">
+              <a href={familyPath(family)}>{family}</a>
+            </div>
+            <h1>
+              {p.name}
+              {p.year !== null && (
+                <span className="record-year"> ({p.year})</span>
+              )}
+            </h1>
+            <p className="static-intro">{p.description}</p>
+            <div className="record-actions">
+              <a className="primary" href="#specifications">
+                View specs ↓
+              </a>
+              <button type="button" hidden data-selection="archive-saved">
+                Save
+              </button>
+              <button type="button" hidden data-selection="archive-comparison">
+                Compare
+              </button>
+            </div>
+            <p
+              className="record-note"
+              aria-live="polite"
+              data-selection-message
+            ></p>
+          </div>
+          <figure className="record-photo" id="diagrams">
+            {p.imageUrl ? (
+              <>
+                <a
+                  className="record-enlarge"
+                  href={p.imageUrl}
+                  aria-label={`Open full image of ${p.name}`}
+                >
+                  {image(p, true)}
+                  <span aria-hidden="true">↗</span>
+                </a>
+                <figcaption>
+                  {p.imageNote && <>{p.imageNote} </>}
+                  {p.imageCredit && <>Credit — {p.imageCredit}. </>}
+                  {p.imageSource && (
+                    <a href={p.imageSource}>Original image source</a>
+                  )}{" "}
+                  {p.imageLicense && <a href={p.imageLicense}>Image license</a>}
+                </figcaption>
+              </>
+            ) : (
+              <div className="record-placeholder">
+                <strong>{p.year ?? p.category}</strong>
+                {image(p)}
+              </div>
+            )}
+          </figure>
+        </section>
+        <nav className="record-sections" aria-label="Entry sections">
+          <a href="#overview">Overview</a>
+          {p.highlight && <a href="#highlights">Highlights</a>}
+          <a href="#specifications">Specifications</a>
+          {p.video && <a href="#video">Video</a>}
+          <a href="#sources">Sources</a>
+          <a href="#citation">Cite this entry</a>
+          <a href={markdownPath(p)}>Markdown ↗</a>
+        </nav>
+        {p.highlight && (
+          <section id="highlights">
+            <h2>Microsoft highlights</h2>
+            <p>{p.highlight.text}</p>
+            <a href={p.highlight.source}>Read the Microsoft source ↗</a>
+          </section>
+        )}
+        {p.video && (
+          <section id="video">
+            <h2>Introducing {p.name}</h2>
+            <div className="record-video">
+              <button
+                hidden
+                data-video={p.video.id}
+                type="button"
+                aria-label={`Play introduction to ${p.name} on YouTube`}
+              >
+                ▶ Play video
+              </button>
+              <div>
+                <a href={`https://www.youtube.com/watch?v=${p.video.id}`}>
+                  Watch on YouTube ↗
+                </a>
+                {" · "}
+                <a href={p.video.source}>Microsoft event page</a>
+              </div>
+            </div>
+          </section>
+        )}
+        <Specifications product={p} />
+        <section id="sources">
+          <h2>Research sources</h2>
+          {evidence.length ? (
+            <ul>
+              {evidence.map((s) => (
+                <li key={s!.url}>
+                  <a href={s!.url}>{s!.title}</a>
+                  {s!.kind && <span> · {s!.kind}</span>}
+                  {s!.publishedAt && (
+                    <span>
+                      {" "}
+                      · Published{" "}
+                      <time dateTime={s!.publishedAt}>{s!.publishedAt}</time>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>
+              This historical description comes from the original archive and
+              has not been independently reverified. Additional specifications
+              have not been recorded.
+            </p>
+          )}
+          {researchDate(p) && (
+            <p>
+              Research date:{" "}
+              <time dateTime={researchDate(p)!}>{researchDate(p)}</time>.
+            </p>
+          )}
+        </section>
+        <section id="citation">
+          <h2>Cite this entry</h2>
+          <p>
+            Research date: {researchDate(p) || "Not recorded"}. Research dates
+            are not release dates or source publication dates.
+          </p>
+          <details open>
+            <summary>Markdown citation</summary>
+            <pre id="citation-markdown">
+              <code>{cite.markdown}</code>
+            </pre>
+            <button hidden data-copy="citation-markdown">
+              Copy Markdown citation
+            </button>
+          </details>
+          <details>
+            <summary>BibTeX citation</summary>
+            <pre id="citation-bibtex">
+              <code>{cite.bibtex}</code>
+            </pre>
+            <button hidden data-copy="citation-bibtex">
+              Copy BibTeX citation
+            </button>
+          </details>
+          <p id="citation-status" role="status" aria-live="polite" />
+        </section>
+        {(p.predecessor || p.successor) && (
+          <section aria-label="Documented model relationships">
+            <h2>Documented model relationships</h2>
+            {[
+              ["Predecessor", p.predecessor],
+              ["Successor", p.successor],
+            ].map(([label, id]) => {
+              const other = products.find((other) => other.id === id);
+              return other ? (
+                <p key={String(label)}>
+                  {label}: <a href={productPath(other)}>{other.name}</a>
+                </p>
+              ) : null;
+            })}
+          </section>
+        )}
+        <nav
+          className="family-navigation"
+          aria-label="Browse this product family"
+        >
+          <p>
+            Chronological browsing within {family}. Records with unknown years
+            appear last. Adjacent entries are not necessarily direct
+            predecessors or successors.
+          </p>
+          {previous && (
+            <a rel="prev" href={productPath(previous)}>
+              ← {previous.name} ({year(previous)})
+            </a>
+          )}
+          {next && (
+            <a rel="next" href={productPath(next)}>
+              {next.name} ({year(next)}) →
+            </a>
+          )}
+          <small>Use ← / → keys when focus is outside controls.</small>
+        </nav>
+
+        <p>
+          <a href={categoryPath(p.category)}>Browse all {p.category}</a> ·{" "}
+          <a href={familyPath(family)}>Explore the {family} family</a>
+          {p.year !== null && (
+            <>
+              {" "}
+              ·{" "}
+              <a href={eraPath(Math.floor(p.year / 10) * 10)}>
+                More {Math.floor(p.year / 10) * 10}s hardware
+              </a>
+            </>
+          )}
+        </p>
+        {related.length > 0 && (
+          <section>
+            <h2>Related {family} devices</h2>
+            <ul>
+              {related.map((other) => (
+                <li key={other.id}>
+                  <a href={productPath(other)}>{other.name}</a> · {year(other)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <p>
+          <a className="primary" href="/#collection">
+            Search and compare in the interactive collection
+          </a>
+        </p>
+      </article>,
+    ),
+    schema: [
+      {
+        "@type": "WebPage",
+        "@id": origin + path,
+        name: p.name,
+        url: origin + path,
+        description: p.description,
+        ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
+        mainEntity: {
+          "@type": "Product",
+          name: p.name,
+          description: p.description,
+          category: p.category,
+          model: p.name,
+          ...(p.launchDate ? { releaseDate: p.launchDate } : {}),
+          brand: { "@type": "Brand", name: brand },
+          url: origin + path,
+          ...(p.imageUrl ? { image: new URL(p.imageUrl, origin).href } : {}),
+          additionalProperty: Object.entries(recordedSpecifications(p)).map(
+            ([name, value]) => ({ "@type": "PropertyValue", name, value }),
+          ),
+        },
+      },
+      {
+        "@type": "TechArticle",
+        "@id": origin + path + "#article",
+        headline: p.name,
+        description: p.description,
+        url: origin + path,
+        ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
+        citation: evidence.map((source) => source!.url),
+        about: { "@type": "Product", name: p.name },
+      },
+      breadcrumbSchema(origin, trail),
+    ],
+  };
+}
+
+export function developmentRecord(path: string, origin: string) {
+  const p = inventory.find((item) => productPath(item) === path);
+  if (!p) return;
+  const page = devicePage(p, origin);
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${page.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</title><link rel="stylesheet" href="/styles.css"></head><body>${page.body}<script defer src="/record.js"></script></body></html>`;
+}
+
 export function renderExports(origin: string) {
-  const references = [...products]
+  const references = [...inventory]
     .sort((a, b) => a.id - b.id)
     .map((p) => productMarkdown(p, origin));
   const llms = `# ${siteName}\n\n> Independent historical catalogue of ${products.length} hardware records. Specifications and dates may be incomplete; consult each entry's original sources.\n\n## Complete reference export\n- [All hardware records in Markdown](${origin}/llms-full.txt)\n- [Complete structured JSON inventory](${origin}/catalogue.json)\n- [Complete HTML catalogue](${origin}/catalogue/)\n- [Sitemap](${origin}/sitemap.xml)\n\n## Product families\n${allFamilies.map((f) => `- [${f}](${origin + familyPath(f)})`).join("\n")}\n\n## Research and attribution\nResearch dates describe archive review, not exact release dates or source publication dates. The archive is a curated selection, not an exhaustive product database. No blanket data or image license is declared; preserve linked source attribution and verify reuse rights with original owners.\n`;
@@ -619,7 +687,7 @@ export function renderExports(origin: string) {
         `# ${siteName} — Complete reference\n\n${products.length} records. Original image and product rights remain with their respective owners. No blanket dataset license is declared.\n\n` +
         references.join("\n---\n\n"),
     },
-    ...products.map((p) => ({
+    ...inventory.map((p) => ({
       path: markdownPath(p),
       body: productMarkdown(p, origin),
     })),
