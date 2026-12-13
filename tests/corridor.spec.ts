@@ -80,7 +80,7 @@ test("corridor supports keyboard travel, decade jumps, undated records and grid 
     focus.getByRole("heading", { name: "Microsoft Serial Mouse" }),
   ).toBeVisible();
   await expect(
-    stage.getByText("Year unconfirmed · Photo not yet catalogued").first(),
+    stage.locator('img[src="/images/reference/212.webp"]').first(),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Collection", exact: true }).click();

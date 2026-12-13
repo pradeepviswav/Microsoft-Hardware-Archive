@@ -1,3 +1,4 @@
+import referenceMedia from "./reference-media.json" with { type: "json" };
 import { peripheralMedia } from "./peripheral-media";
 import { peripheralProducts } from "./peripheral-additions";
 import { peripheralResearch } from "./peripheral-research";
@@ -313,7 +314,12 @@ products.forEach((p) => {
     Object.assign(p, legacyResearch[p.id], { researchedAt: "2026-11-17" });
 });
 products.forEach((p) => {
-  Object.assign(p, auditMedia[p.name], peripheralMedia[p.id]);
+  Object.assign(
+    p,
+    auditMedia[p.name],
+    peripheralMedia[p.id],
+    referenceMedia[p.id],
+  );
   const research = peripheralResearch[p.id];
   if (!research) return;
   const { additionalSources, specs, ...facts } = research;

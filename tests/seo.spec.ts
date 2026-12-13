@@ -1,3 +1,4 @@
+import { inventory } from "../data/inventory";
 import { test, expect } from "@playwright/test";
 import { products } from "../data/products";
 import { productPath } from "../seo/urls";
@@ -39,7 +40,26 @@ test("every sitemap URL is a built page with unique metadata and valid JSON-LD",
       );
     }
   }
-  for (const product of products) expect(paths).toContain(productPath(product));
+  for (const product of inventory) {
+    const path = productPath(product);
+    expect(paths).toContain(path);
+    const html = await readFile(`dist${path}index.html`, "utf8");
+    expect(html).toContain('id="specifications"');
+    expect(html).toContain('id="sources"');
+    expect(html).toContain(`src="${product.imageUrl}"`);
+    expect(html).toContain("Original image source");
+    const graph = JSON.parse(
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1],
+    )["@graph"];
+    const entity = graph.find(
+      (node: any) => node["@type"] === "WebPage",
+    ).mainEntity;
+    expect(entity.additionalProperty.length, path).toBeGreaterThanOrEqual(
+      Object.keys(product.specs!).length,
+    );
+    if (product.highlight) expect(html).toContain('id="highlights"');
+    if (product.video) expect(html).toContain(`watch?v=${product.video.id}`);
+  }
 });
 
 test("product discovery and source content work without JavaScript", async ({
@@ -75,9 +95,10 @@ test("homepage contains HTML before rendering and remains interactive", async ({
   const response = await request.get("/");
   expect(await response.text()).toContain('class="card-title" href="/devices/');
   await page.goto("/");
-  await expect(page.locator(".quick-view").first()).toBeVisible();
-  await page.locator(".quick-view").first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator(".record-link").first()).toBeVisible();
+  await page.locator(".record-link").first().click();
+  await expect(page.locator("#specifications")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect((await request.get("/missing-product/")).status()).toBe(404);
   expect(await (await request.get("/404.html")).text()).toContain(
     "noindex,follow",
@@ -158,8 +179,11 @@ test("Markdown exports preserve every record and expose provenance without fabri
     expect(full).toContain(text);
     expect(text).toContain(productPath(product));
     if (product.source) expect(text).toContain(product.source.url);
-    if (product.researchedAt) expect(text).toContain(product.researchedAt);
-    else expect(text).toContain("Research date: Not recorded");
+    const entry = inventory.find((p) => p.id === product.id)!;
+    expect(text).toContain(
+      "Research date: " + (entry.researchedAt ?? "Not recorded"),
+    );
+    expect(text).toContain("## Technical specifications");
   }
   const home = await (await request.get("/")).text();
   expect(home).toContain('rel="llms-txt"');
@@ -266,4 +290,30 @@ test("Time Corridor gives visitors direct archive links without JavaScript", asy
     page.getByRole("heading", { name: "Surface Book (2015)", exact: true }),
   ).toBeVisible();
   await context.close();
+});
+
+test("intro video waits for a click and keeps a direct link", async ({
+  page,
+}) => {
+  const device = inventory.find((p) => p.video)!;
+  const requests: string[] = [];
+  await page.route(/youtube(-nocookie)?\.com/, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ contentType: "text/html", body: "" });
+  });
+  await page.goto(productPath(device));
+  const video = page.locator("#video");
+  await expect(video.locator("iframe")).toHaveCount(0);
+  expect(requests).toEqual([]);
+  await video.getByRole("button").click();
+  await expect(video.locator("iframe")).toHaveAttribute(
+    "src",
+    `https://www.youtube-nocookie.com/embed/${device.video!.id}?autoplay=1`,
+  );
+  await expect(
+    video.getByRole("link", { name: /Watch on YouTube/ }),
+  ).toHaveAttribute(
+    "href",
+    `https://www.youtube.com/watch?v=${device.video!.id}`,
+  );
 });

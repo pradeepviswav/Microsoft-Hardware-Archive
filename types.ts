@@ -6,7 +6,7 @@ export interface ProductLink {
 export interface ProductSource {
   title: string;
   url: string;
-  kind?: "Microsoft" | "Microsoft archive" | "Wikipedia";
+  kind?: "Microsoft" | "Microsoft archive" | "Wikipedia" | "Product manual";
   publishedAt?: string;
 }
 
@@ -25,6 +25,8 @@ export interface Product {
   year: number | null;
   description: string;
   imageUrl?: string;
+  highlight?: { text: string; source: string };
+  video?: { id: string; source: string };
   links: ProductLink[];
   addedAt?: string;
   source?: ProductSource;

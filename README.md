@@ -24,7 +24,7 @@ The Playwright configuration uses `/usr/bin/chromium`. Set `CHROMIUM_PATH` to yo
 
 ## Explore
 
-Search device names, descriptions, families, years, or recorded USB and part identifiers. Combine family and era filters, sort chronologically or alphabetically, and switch between grid and list views. Search covers the full catalogue; use “Show more” to browse beyond the first 24 records. The Microsoft Store selection filter shows accessories from the researched Store page, without making stock claims. Use the heart button to save devices in this browser. Compare two to four devices; fields without recorded specifications are explicitly marked. Press `/` to focus search. Dialogs support Escape, keyboard focus containment, and focus restoration.
+Search device names, descriptions, families, years, or recorded USB and part identifiers. Combine family and era filters, sort chronologically or alphabetically, and switch between grid and list views. Search covers the full catalogue; follow the numbered page links to browse beyond the first 24 records. The Microsoft Store selection filter shows accessories from the researched Store page, without making stock claims. Use the heart button to save devices in this browser. Compare two or three devices. The comparison stays in this tab while you visit individual device pages. Press `/` to focus search. Dialogs support Escape, keyboard focus containment, and focus restoration.
 
 Saved devices and theme preferences use local storage when available. Nothing is sent to a server. There are no seeded user reviews or placeholder shopping links.
 
@@ -43,7 +43,7 @@ The interface uses locally built CSS, sage and forest accents, editorial typogra
 
 This project is not affiliated with Microsoft. Product names and images remain the property of their respective owners.
 
-The original Surface tabletop and Samsung SUR40 are catalogued in `data/tabletop.ts`, under the distinct **Surface Tabletop / PixelSense** product line. Their dated Microsoft sources distinguish announcement and shipping years. Photos remain explicitly uncatalogued pending verified original assets.
+The original Surface tabletop and Samsung SUR40 are catalogued in `data/tabletop.ts`, under the distinct **Surface Tabletop / PixelSense** product line. Their dated Microsoft sources distinguish announcement and shipping years. Both have credited images in the reference media catalogue.
 
 ## Complete inventory and research updates
 
@@ -56,3 +56,12 @@ source. Source webpages are stored separately from local image URLs.
 
 See [coverage and follow-up audits](docs/COVERAGE_AUDIT.md) for catalogue additions,
 source methodology, disputed names, unconfirmed dates and remaining media gaps.
+
+## Device reference pages
+
+The collection, Time Corridor and generated pages share stable product IDs and image credits. Follow a card image, title or specifications link to open its full page at `/devices/<slug>/`. The optional Fly in control in Time Corridor still opens the photo viewer.
+
+- Add image paths, author credits, source pages, image types and any applicable licence links in [reference media](data/reference-media.json). Published media lives in `public/images/reference/`.
+- Supplement the collection summaries in [device details](data/device-details.json). Keys are product IDs. New values in `specs` override summary fields with the same label. Preserve the source list, specify model variants and leave out undocumented values.
+- [The inventory](data/inventory.ts) combines these records for static HTML, JSON-LD, Markdown, JSON and the on-demand comparison. The main grid uses the shorter summaries. Highlights paraphrase linked Microsoft material. For video, supply the 11-character YouTube ID and link the Microsoft event page in the record’s sources. The player is created only after a visitor selects Play.
+- Run `npm run catalogue:manifest` after data edits, followed by `npm run check`, `npm test`, `npm run build` and `npm run test:seo`.

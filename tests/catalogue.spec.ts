@@ -71,12 +71,12 @@ test("paginated browsing resets on filters and keeps the full collection searcha
     .getByRole("textbox", { name: "Search devices" })
     .fill("Z-80 SoftCard");
   await expect(page.locator(".product-card")).toHaveCount(1);
-  await page.locator(".quick-view").click();
-  await expect(page.getByRole("dialog")).toContainText("Zilog Z80");
+  await page.locator(".record-link").click();
+  await expect(page.locator("article.record")).toContainText("Zilog Z80");
   await expect(
-    page.getByRole("dialog").getByRole("link", { name: /Wikipedia/ }),
+    page.locator("article.record").getByRole("link", { name: /Wikipedia/ }),
   ).toHaveAttribute("href", /Z-80_SoftCard/);
-  await page.keyboard.press("Escape");
+  await page.goBack();
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(page.locator(".product-card")).toHaveCount(24);
 });
@@ -97,34 +97,44 @@ test("Microsoft Store selection exposes sourced accessories and unconfirmed date
   await page
     .getByRole("textbox", { name: "Search devices" })
     .fill("Adaptive D-pad");
-  await page.locator(".quick-view").click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Eight digital inputs");
+  await page.locator(".record-link").click();
+  const record = page.locator("article.record");
+  await expect(record).toContainText("Eight digital inputs");
   await expect(
-    dialog.getByRole("link", { name: /Microsoft Store/ }),
+    record.getByRole("link", { name: /Microsoft Store/ }),
   ).toHaveAttribute("href", /microsoft-adaptive-d-pad-button/);
-  await page.keyboard.press("Escape");
+  await page.goBack();
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect(
     page.getByRole("checkbox", { name: /Microsoft Store selection/ }),
   ).not.toBeChecked();
 });
 
-test("records without a verified photograph remain usable without a misleading image", async ({
+test("rare hardware pages credit the board photo and the correct MSN Companion model", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("textbox", { name: "Search devices" }).fill("Mach 20");
-  await expect(page.getByText("Photo not yet catalogued")).toBeVisible();
-  await expect(page.locator(".product-card img")).toHaveCount(0);
-  await page.locator(".quick-view").click();
-  await expect(page.getByRole("dialog")).toContainText("80286");
-  await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("link", { name: /Microsoft/ })
-      .first(),
-  ).toHaveAttribute("href", /20221226/);
+  const search = page.getByRole("textbox", { name: "Search devices" });
+  await search.fill("Mach 20");
+  await expect(page.locator(".product-card img")).toHaveCount(1);
+  await page.locator(".record-link").click();
+  await expect(page.locator("#specifications")).toContainText("80286");
+  await expect(page.locator("#diagrams")).toContainText("eBay");
+  await expect(page.locator("#sources a").first()).toHaveAttribute(
+    "href",
+    /20221226/,
+  );
+  await page.goBack();
+  await search.fill("eMachines MSN Companion");
+  await expect(page.locator(".product-card img")).toHaveAttribute(
+    "src",
+    "/images/reference/207.webp",
+  );
+  await page.locator(".record-link").click();
+  await expect(page.locator("#specifications")).toContainText("Geode");
+  await expect(page.locator("#diagrams")).toContainText(
+    "American Foundation for the Blind",
+  );
 });
 
 test("product lines distinguish Surface generations and separate unrelated input families", async ({
@@ -160,14 +170,16 @@ test("Surface tabletop lineage is distinct from tablets and Hub", async ({
     page.locator(".product-card h3").filter({ hasText: /^Surface Hub/ }),
   ).toHaveCount(0);
   await page
-    .getByRole("button", {
-      name: "Quick view Samsung SUR40 for Microsoft Surface",
+    .getByRole("link", {
+      name: "Full specifications for Samsung SUR40 for Microsoft Surface",
       exact: true,
     })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("AMD Athlon II X2");
+  await expect(page.locator("article.record")).toContainText(
+    "AMD Athlon II X2",
+  );
   await expect(
-    page.getByRole("dialog").getByRole("link", { name: /now shipping/ }),
+    page.locator("article.record").getByRole("link", { name: /now shipping/ }),
   ).toHaveAttribute("href", /2012\/01\/17/);
 });
 
@@ -180,6 +192,20 @@ test("complete provenance preserves metadata, missing facts, and actual image by
   for (const p of products) {
     const record = manifest.find((item: { id: number }) => item.id === p.id);
     expect(record.name).toBe(p.name);
+    expect(record.sources.length, p.name).toBeGreaterThan(0);
+    expect(Object.keys(record.specs).length, p.name).toBeGreaterThanOrEqual(6);
+    expect(record.gallery.length, p.name).toBeGreaterThan(0);
+    expect(record.gallery[0].url).toBe(p.imageUrl);
+    for (const item of [record.highlight, record.video].filter(Boolean)) {
+      expect(
+        record.sources.map((s: { url: string }) => s.url),
+        p.name,
+      ).toContain(item.source);
+      expect(new URL(item.source).hostname).toMatch(
+        /\.(microsoft|windows|xbox)\.com$/,
+      );
+    }
+    if (record.video) expect(record.video.id).toMatch(/^[a-zA-Z0-9_-]{11}$/);
     for (const key of [
       "category",
       "subcategory",
@@ -258,8 +284,8 @@ test("hardware identifiers distinguish variants and can be found in the grid", a
   await expect(page.locator(".product-card h3")).toHaveText(
     "Microsoft Wireless Desktop 900",
   );
-  await page.locator(".quick-view").click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("045E:07B2 (2.4 GHz transceiver v8.0)");
-  await expect(dialog).toContainText("C3K1461");
+  await page.locator(".record-link").click();
+  const record = page.locator("article.record");
+  await expect(record).toContainText("045E:07B2 (2.4 GHz transceiver v8.0)");
+  await expect(record).toContainText("C3K1461");
 });

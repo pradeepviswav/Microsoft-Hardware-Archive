@@ -588,10 +588,14 @@ function FamilyTree({
           <li key={p.id}>
             <span>{p.year ?? "Unconfirmed"}</span>
             <div>
-              <button type="button" onClick={() => selectDevice(p)}>
-                {p.name}
+              <a href={productPath(p)}>{p.name} ↗</a>
+              <button
+                type="button"
+                onClick={() => selectDevice(p)}
+                aria-label={`Fly in to ${p.name}`}
+              >
+                Fly in
               </button>
-              <a href={productPath(p)}>Specs and history ↗</a>
             </div>
           </li>
         ))}

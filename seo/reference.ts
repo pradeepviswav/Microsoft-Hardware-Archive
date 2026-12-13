@@ -23,7 +23,7 @@ export function citations(p: Product, origin: string) {
 export function productMarkdown(p: Product, origin: string): string {
   const evidence = [p.source, ...(p.additionalSources || [])].filter(Boolean);
   const cite = citations(p, origin);
-  return `# ${md(p.name)}${p.year === null ? "" : ` (${p.year})`}\n\nCanonical entry: ${origin + productPath(p)}\n\n## Overview\n\n${md(p.description)}\n\n## Recorded specifications\n\n| Field | Value |\n| --- | --- |\n${Object.entries(
+  return `# ${md(p.name)}${p.year === null ? "" : ` (${p.year})`}\n\nCanonical entry: ${origin + productPath(p)}\n\n## Overview\n\n${md(p.description)}${p.highlight ? `\n\n## Microsoft highlights\n\n${md(p.highlight.text)} [Microsoft source](${p.highlight.source})` : ""}${p.video ? `\n\n[Watch the introduction on YouTube](https://www.youtube.com/watch?v=${p.video.id}) · [Microsoft event](${p.video.source})` : ""}\n\n## Technical specifications\n\n| Field | Value |\n| --- | --- |\n${Object.entries(
     {
       "Introduction / release year":
         p.year === null ? "Unconfirmed" : String(p.year),
