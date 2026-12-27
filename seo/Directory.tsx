@@ -20,7 +20,7 @@ export default function Directory() {
       <p>
         <a href="/catalogue/">All devices</a> ·{" "}
         <a href="/llms.txt">Research guide</a> ·{" "}
-        <a href="/llms-full.txt">Complete Markdown export</a>
+        <a href="/llms-full.txt">Complete Markdown export</a> ·{" "}
         <a href="/catalogue.json">Complete JSON inventory</a>
         <br />
         Explore the complete collection by category, product line, or decade.
@@ -55,6 +55,11 @@ export default function Directory() {
               <a href={eraPath(d)}>{d}s hardware</a>
             </li>
           ))}
+          {products.some((p) => p.year === null) && (
+            <li>
+              <a href="/eras/undated/">Undated</a>
+            </li>
+          )}
         </ul>
       </section>
     </section>

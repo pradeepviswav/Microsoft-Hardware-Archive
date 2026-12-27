@@ -10,6 +10,7 @@
     "check": "tsc --noEmit",
     "test": "playwright test",
     "test:seo": "playwright test --config playwright.seo.config.ts",
+    "store:verify": "node scripts/verify-store.mjs",
     "catalogue:manifest": "node scripts/catalogue-manifest.mjs"
   },
   "dependencies": {

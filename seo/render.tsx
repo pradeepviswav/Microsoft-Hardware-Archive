@@ -1,3 +1,4 @@
+import ArchiveHeader, { AboutContent } from "../components/ArchiveHeader";
 import Specifications from "./Specifications";
 import TimeCorridor from "../components/TimeCorridor";
 import React from "react";
@@ -15,7 +16,13 @@ import {
   corridorPath,
 } from "./urls";
 import Directory from "./Directory";
+import { imageDescription, socialImage } from "./images";
+import Catalogue from "./Catalogue";
+import { stories } from "../data/stories";
+import Story from "./Story";
 import { inventory } from "../data/inventory";
+import { archiveDate } from "../data/dates";
+import { statusText, releaseStatus, partnerMade } from "../data/status";
 import { recordedSpecifications } from "../data/metadata";
 import {
   defaults,
@@ -38,6 +45,7 @@ type Page = {
   body: string;
   schema: object[];
   image?: string;
+  imageAlt?: string;
   modified?: string;
   interactive?: boolean;
   noindex?: boolean;
@@ -47,11 +55,11 @@ const year = (p: Product) =>
   p.year === null ? "Introduction year unconfirmed" : String(p.year);
 const sources = (p: Product) =>
   [p.source, ...(p.additionalSources || [])].filter(Boolean);
-const image = (p: Product, eager = false) =>
+const image = (p: Product, eager = false, decorative = false) =>
   p.imageUrl ? (
     <img
       src={p.imageUrl}
-      alt={`${p.name}${p.imageKind === "diagram" ? " — manufacturer hardware diagram" : ""}`}
+      alt={decorative ? "" : imageDescription(p)}
       width="800"
       height="650"
       loading={eager ? "eager" : "lazy"}
@@ -59,45 +67,14 @@ const image = (p: Product, eager = false) =>
   ) : (
     <p className="photo-note">Photo not yet catalogued.</p>
   );
-const shell = (children: React.ReactNode) =>
+const shell = (children: React.ReactNode, catalogue = false) =>
   renderToStaticMarkup(
     <>
       <a className="skip-link" href="#record-content">
         Skip to content
       </a>
-      <header className="site-header">
-        <a className="brand" href="/" aria-label="Hardware Archive home">
-          <span className="brand-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>
-            Microsoft
-            <br />
-            <strong>Hardware Archive</strong>
-          </span>
-        </a>
-        <nav aria-label="Main navigation">
-          <a href="/#collection">Interactive collection</a>
-          <a href="/?saved=1#collection">Saved</a>
-          <a href="/catalogue/">All devices</a>
-          <a href={corridorPath}>Time Corridor</a>
-          <a href="/catalogue/#categories">Categories</a>
-          <a href="/catalogue/#families">Families</a>
-          <a href="/catalogue/#decades">Decades</a>
-        </nav>
-        <button
-          type="button"
-          hidden
-          className="theme-toggle"
-          data-theme-toggle
-          aria-label="Switch theme"
-        >
-          ◐
-        </button>
-      </header>
+      <ArchiveHeader active={catalogue ? "catalogue" : "static"} />
+      <script src="/archive-header.js" defer />
       <main id="record-content" className="static-content">
         {children}
       </main>
@@ -135,8 +112,8 @@ const listing = (items: Product[]) => (
   <ul className="static-grid">
     {items.map((p) => (
       <li key={p.id}>
-        <a href={productPath(p)} aria-label={p.name}>
-          {image(p)}
+        <a href={productPath(p)}>
+          {image(p, false, true)}
           <h2>{p.name}</h2>
         </a>
         <p className="eyebrow">
@@ -148,13 +125,14 @@ const listing = (items: Product[]) => (
     ))}
   </ul>
 );
-export function renderPages(origin: string): Page[] {
+export function renderPages(origin: string, includeDevices = true): Page[] {
   const pages: Page[] = [];
   const range = products.flatMap((p) => (p.year === null ? [] : [p.year]));
   const homeTitle = `${siteName} — Devices, Specs & History (${Math.min(...range)}–${Math.max(...range)})`;
   pages.push({
     path: "/",
     title: homeTitle,
+    ...socialImage(products.find((p) => p.id === 24)!),
     description: `Explore ${products.length} Microsoft hardware records: Surface, Xbox, mice, keyboards, phones and more. Browse recorded specifications, history, photographs and original sources.`,
     body: renderToString(<App />),
     interactive: true,
@@ -222,6 +200,65 @@ export function renderPages(origin: string): Page[] {
       ]),
     ],
   });
+  for (const story of stories) {
+    const trail = [
+      { name: "Home", path: "/" },
+      { name: "Start here", path: "/#start-here" },
+      { name: story.title, path: story.path },
+    ];
+    pages.push({
+      path: story.path,
+      title: `${story.title} | ${siteName}`,
+      description: story.intro,
+      ...socialImage(story.cover),
+      body: shell(
+        <>
+          {crumbs(trail)}
+          <Story story={story} />
+        </>,
+      ),
+      schema: [
+        {
+          "@type": "Article",
+          headline: story.title,
+          description: story.intro,
+          url: origin + story.path,
+          image: origin + story.cover.imageUrl,
+          mentions: story.chapters.map(({ product }) => ({
+            "@type": "Product",
+            name: product.name,
+            url: origin + productPath(product),
+          })),
+        },
+        breadcrumbSchema(origin, trail),
+      ],
+    });
+  }
+  const aboutTrail = [
+    { name: "Home", path: "/" },
+    { name: "About the archive", path: "/about/" },
+  ];
+  pages.push({
+    path: "/about/",
+    title: `About the archive | ${siteName}`,
+    description:
+      "How this independent hardware archive records release dates, product status, sources and photographs.",
+    body: shell(
+      <>
+        {crumbs(aboutTrail)}
+        <h1>About the archive</h1>
+        <AboutContent />
+      </>,
+    ),
+    schema: [
+      {
+        "@type": "AboutPage",
+        name: "About the archive",
+        url: origin + "/about/",
+      },
+      breadcrumbSchema(origin, aboutTrail),
+    ],
+  });
   const count = Math.ceil(products.length / PAGE_SIZE);
   for (let page = 2; page <= count; page++)
     pages.push({
@@ -277,9 +314,14 @@ export function renderPages(origin: string): Page[] {
           <p>
             {items.length} recorded {items.length === 1 ? "device" : "devices"}.
           </p>
-          {listing(items)}
+          {path === "/catalogue/" ? (
+            <Catalogue items={items} />
+          ) : (
+            listing(items)
+          )}
           <Directory />
         </>,
+        path === "/catalogue/",
       ),
       schema: [
         {
@@ -305,8 +347,8 @@ export function renderPages(origin: string): Page[] {
   collection(
     "/catalogue/",
     "Complete Microsoft hardware catalogue",
-    `Browse all ${products.length} archived devices, with release-year context, recorded specifications, photographs where available, and research sources.`,
-    products,
+    "Jump to a decade or browse from newest to oldest. Devices with no confirmed year appear under Undated.",
+    filterProducts(defaults),
   );
   for (const category of categories.filter((c) => c !== "All"))
     collection(
@@ -335,7 +377,16 @@ export function renderPages(origin: string): Page[] {
         (p) => p.year !== null && p.year >= decade && p.year < decade + 10,
       ),
     );
-  for (const p of inventory) pages.push(devicePage(p, origin));
+  const undated = products.filter((p) => p.year === null);
+  if (undated.length)
+    collection(
+      "/eras/undated/",
+      "Undated Microsoft hardware",
+      "These devices have no confirmed introduction or release year. Each entry lists the evidence available so far.",
+      undated.sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  if (includeDevices)
+    for (const p of inventory) pages.push(devicePage(p, origin));
   pages.push({
     path: "/404.html",
     title: `Page not found | ${siteName}`,
@@ -387,7 +438,7 @@ function RecordGallery({ product }: { product: Product }) {
               >
                 <img
                   src={item.thumbnail || item.url}
-                  alt={view ? `${name} — ${view}` : name}
+                  alt={view ? `${name} — ${view}` : imageDescription(product)}
                   width="80"
                   height="64"
                   loading="lazy"
@@ -401,7 +452,9 @@ function RecordGallery({ product }: { product: Product }) {
         {gallery.map((item, index) => (
           <div key={item.url} data-gallery-credit>
             {gallery.length > 1 && (
-              <strong>{index + 1} / {gallery.length} </strong>
+              <strong>
+                {index + 1} / {gallery.length}{" "}
+              </strong>
             )}
             {item.note && <>{item.note} </>}
             Credit — {item.credit}.{" "}
@@ -431,6 +484,10 @@ function devicePage(p: Product, origin: string): Page {
   const related = lineage.filter((other) => other.id !== p.id);
   const cite = citations(p, origin);
   const evidence = sources(p);
+  const modified = [p.researchedAt, p.addedAt, p.storeReview?.checkedAt]
+    .filter((date): date is string => Boolean(date))
+    .sort()
+    .at(-1);
   const brand =
     p.manufacturer ||
     (p.name.startsWith("Samsung")
@@ -444,8 +501,8 @@ function devicePage(p: Product, origin: string): Page {
     path,
     title: `${p.name}${p.year === null ? "" : ` (${p.year})`} — Specs & History | ${siteName}`,
     description: p.description,
-    image: p.imageUrl,
-    modified: p.researchedAt || p.addedAt,
+    ...socialImage(p),
+    modified,
     record: true,
     body: shell(
       <article className="record" data-device-id={p.id}>
@@ -454,6 +511,7 @@ function devicePage(p: Product, origin: string): Page {
           <div>
             <div className="eyebrow">
               <a href={familyPath(family)}>{family}</a>
+              {statusText(p) && <> · {statusText(p)}</>}
             </div>
             <h1>
               {p.name}
@@ -462,6 +520,15 @@ function devicePage(p: Product, origin: string): Page {
               )}
             </h1>
             <p className="static-intro">{p.description}</p>
+            {p.storeReview && (
+              <p className="record-note">
+                {p.storeReview.availability} in the US when last verified on{" "}
+                <time dateTime={p.storeReview.checkedAt}>
+                  {archiveDate(p.storeReview.checkedAt)}
+                </time>
+                . <a href={p.storeReview.source}>Check current stock ↗</a>
+              </p>
+            )}
             <div className="record-actions">
               <a className="primary" href="#specifications">
                 View specs ↓
@@ -524,6 +591,12 @@ function devicePage(p: Product, origin: string): Page {
         <Specifications product={p} />
         <section id="sources">
           <h2>Research sources</h2>
+          {p.addedAt && (
+            <p className="record-note">
+              Added to the archive on{" "}
+              <time dateTime={p.addedAt}>{archiveDate(p.addedAt)}</time>
+            </p>
+          )}
           {evidence.length ? (
             <ul>
               {evidence.map((s) => (
@@ -657,7 +730,7 @@ function devicePage(p: Product, origin: string): Page {
         name: p.name,
         url: origin + path,
         description: p.description,
-        ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
+        ...(modified ? { dateModified: modified } : {}),
         mainEntity: {
           "@type": "Product",
           name: p.name,
@@ -681,7 +754,7 @@ function devicePage(p: Product, origin: string): Page {
         headline: p.name,
         description: p.description,
         url: origin + path,
-        ...(p.researchedAt ? { dateModified: p.researchedAt } : {}),
+        ...(modified ? { dateModified: modified } : {}),
         citation: evidence.map((source) => source!.url),
         about: { "@type": "Product", name: p.name },
       },
@@ -692,9 +765,11 @@ function devicePage(p: Product, origin: string): Page {
 
 export function developmentRecord(path: string, origin: string) {
   const p = inventory.find((item) => productPath(item) === path);
-  if (!p) return;
-  const page = devicePage(p, origin);
-  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${page.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</title><link rel="stylesheet" href="/styles.css"></head><body>${page.body}<script defer src="/record.js"></script></body></html>`;
+  const page = p
+    ? devicePage(p, origin)
+    : renderPages(origin, false).find((item) => item.path === path);
+  if (!page) return;
+  return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${page.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</title><link rel="stylesheet" href="/styles.css"></head><body>${page.body}${page.record ? '<script defer src="/record.js"></script>' : ""}</body></html>`;
 }
 
 export function renderExports(origin: string) {
@@ -711,6 +786,8 @@ export function renderExports(origin: string) {
           recordCount: inventory.length,
           records: inventory.map((p) => ({
             ...p,
+            releaseStatus: releaseStatus(p),
+            partnerMade: partnerMade(p),
             url: origin + productPath(p),
           })),
         },

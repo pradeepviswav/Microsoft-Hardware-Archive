@@ -1742,6 +1742,7 @@ export const catalogueProducts: Product[] = [
   },
   {
     id: 86,
+    manufacturer: "Sharp for Microsoft",
     name: "Microsoft Kin TWO",
     category: "Phones",
     year: 2010,

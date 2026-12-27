@@ -1,8 +1,14 @@
 import { hardwareSearchText } from "./metadata";
 import { products, categories } from "./products";
 import { productFamily } from "./families";
-import { slug } from "../seo/urls";
+import { familySlug, slug } from "../seo/urls";
 import { Product } from "../types";
+import {
+  partnerMade,
+  releaseStatus,
+  statusLabels,
+  StatusFilter,
+} from "./status";
 export const PAGE_SIZE = 24;
 export const allFamilies = [...new Set(products.map(productFamily))].sort();
 export const eras = [
@@ -12,12 +18,16 @@ export const eras = [
   "2000–2009",
   "2010–2019",
   "2020–2029",
+  "Undated",
 ];
+const eraKey = (era: string) =>
+  era === "Undated" ? "undated" : era.slice(0, 4) + "s";
 export type BrowseState = {
   query: string;
   category: string;
   family: string;
   era: string;
+  status: StatusFilter;
   diagramOnly: boolean;
   savedOnly: boolean;
   storeOnly: boolean;
@@ -30,6 +40,7 @@ export const defaults: BrowseState = {
   category: "All",
   family: "All product lines",
   era: "All years",
+  status: "all",
   diagramOnly: false,
   savedOnly: false,
   storeOnly: false,
@@ -41,6 +52,7 @@ export const browsePagePath = (page: number) =>
   page === 1 ? "/" : `/browse/page/${page}/`;
 export function parseBrowse(search: string, pathname = "/"): BrowseState {
   const params = new URLSearchParams(search);
+  const status = params.get("status");
   const page = Number(
     params.get("page") || pathname.match(/^\/browse\/page\/(\d+)\/$/)?.[1] || 1,
   );
@@ -48,19 +60,23 @@ export function parseBrowse(search: string, pathname = "/"): BrowseState {
     categories.find((c) => slug(c) === params.get("category")) ||
     defaults.category;
   const family =
-    allFamilies.find((f) => slug(f) === params.get("family")) ||
-    defaults.family;
+    allFamilies.find(
+      (f) =>
+        familySlug(f) === params.get("family") ||
+        slug(f) === params.get("family"),
+    ) || defaults.family;
   return {
     ...defaults,
     query: (params.get("q") || "").slice(0, 300),
     category,
     family,
-    era: params.get("decade")
-      ? eras.find(
-          (e) =>
-            e.slice(0, 4) + "s" === params.get("decade") && e !== "All years",
-        ) || defaults.era
-      : defaults.era,
+    status:
+      status && Object.hasOwn(statusLabels, status)
+        ? (status as StatusFilter)
+        : defaults.status,
+    era:
+      eras.slice(1).find((e) => eraKey(e) === params.get("decade")) ??
+      defaults.era,
     diagramOnly: params.get("diagram") === "1",
     savedOnly: params.get("saved") === "1",
     storeOnly: params.get("store") === "1",
@@ -78,11 +94,11 @@ export function parseBrowse(search: string, pathname = "/"): BrowseState {
 export function browseHref(state: BrowseState): string {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
+  if (state.status !== "all") params.set("status", state.status);
   if (state.category !== "All") params.set("category", slug(state.category));
   if (state.family !== "All product lines")
-    params.set("family", slug(state.family));
-  if (state.era !== "All years")
-    params.set("decade", state.era.slice(0, 4) + "s");
+    params.set("family", familySlug(state.family));
+  if (state.era !== "All years") params.set("decade", eraKey(state.era));
   if (state.diagramOnly) params.set("diagram", "1");
   if (state.savedOnly) params.set("saved", "1");
   if (state.storeOnly) params.set("store", "1");
@@ -96,16 +112,23 @@ export function filterProducts(
   state: BrowseState,
   saved: number[] = [],
 ): Product[] {
+  const start = Number(state.era.slice(0, 4));
+  const matchesEra = (year: number | null) =>
+    state.era === defaults.era ||
+    (year === null
+      ? state.era === "Undated"
+      : year >= start && year < start + 10);
   return products
     .filter(
       (p) =>
         (state.category === "All" || p.category === state.category) &&
+        (state.status === "all" ||
+          (state.status === "partner"
+            ? partnerMade(p)
+            : releaseStatus(p) === state.status)) &&
         (state.family === "All product lines" ||
           productFamily(p) === state.family) &&
-        (state.era === "All years" ||
-          (p.year !== null &&
-            p.year >= Number(state.era.slice(0, 4)) &&
-            p.year <= Number(state.era.slice(5)))) &&
+        matchesEra(p.year) &&
         (!state.diagramOnly || p.imageKind === "diagram") &&
         (!state.savedOnly || saved.includes(p.id)) &&
         (!state.storeOnly || p.storeListed) &&

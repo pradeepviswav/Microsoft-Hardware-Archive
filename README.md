@@ -66,3 +66,11 @@ The collection, Time Corridor and generated pages share stable product IDs and i
 - Supplement the collection summaries in [device details](data/device-details.json). Keys are product IDs. New values in `specs` override summary fields with the same label. Preserve the source list, specify model variants and leave out undocumented values.
 - [The inventory](data/inventory.ts) combines these records for static HTML, JSON-LD, Markdown, JSON and the on-demand comparison. The main grid uses the shorter summaries. Highlights paraphrase linked Microsoft material. For video, supply the 11-character YouTube ID and link the Microsoft event page in the record’s sources. The player is created only after a visitor selects Play.
 - Run `npm run catalogue:manifest` after data edits, followed by `npm run check`, `npm test`, `npm run build` and `npm run test:seo`.
+
+## Keeping browse information current
+
+- Set `addedAt` to the date a record joins the archive. Cards show this date for the first 30 days. New research, stock checks and gallery edits leave the date unchanged.
+- Use `year: null` for an unconfirmed introduction year. The Undated filter, catalogue section and era page use this value.
+- Check release and manufacturer information for each new record. Prototype and specialist program classifications live in `data/status.ts`. Partner-made devices can also appear in a release filter. Keep old family paths stable when changing display labels.
+- For US Store listings, run `npm run catalogue:manifest`, then `npm run store:verify` with curl and internet access. The checker reads the matching US product's structured offers. It writes a dated snapshot only when every listing has a recognised offer. Review the changes and regenerate the catalogue manifest. The build itself never refreshes stock.
+- Update `seo/image-descriptions.json` when changing a primary image. Each fragment follows the device name in social previews. Story chapters use stable IDs from `data/stories.ts`.

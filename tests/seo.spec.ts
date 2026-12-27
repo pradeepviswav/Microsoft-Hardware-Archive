@@ -98,7 +98,9 @@ test("device images load on demand and keep the right credit and source", async 
   const product = inventory.find((p) => p.id === 162)!;
   const images = product.gallery!;
   const requests = new Set<string>();
-  page.on("request", (request) => requests.add(new URL(request.url()).pathname));
+  page.on("request", (request) =>
+    requests.add(new URL(request.url()).pathname),
+  );
   await page.goto(productPath(product));
   const thumbs = page.locator(".record-thumbs a");
   const large = page.locator(".record-enlarge");
@@ -111,10 +113,12 @@ test("device images load on demand and keep the right credit and source", async 
   await expect(credit).toHaveCount(1);
   await expect(credit).toContainText(images[1].credit);
   await expect(credit.getByText("Original image source")).toHaveAttribute(
-    "href", images[1].source,
+    "href",
+    images[1].source,
   );
   await expect(credit.getByText("Image license")).toHaveAttribute(
-    "href", images[1].license!,
+    "href",
+    images[1].license!,
   );
   await thumbs.nth(1).press("ArrowRight");
   await expect(thumbs.nth(2)).toBeFocused();
@@ -124,23 +128,32 @@ test("device images load on demand and keep the right credit and source", async 
   await expect(large).toHaveAttribute("href", images.at(-1)!.url);
   await page.setViewportSize({ width: 320, height: 680 });
   await large.dispatchEvent("pointerdown", {
-    pointerType: "touch", isPrimary: true, clientX: 210,
+    pointerType: "touch",
+    isPrimary: true,
+    clientX: 210,
   });
   await large.dispatchEvent("pointerup", {
-    pointerType: "touch", isPrimary: true, clientX: 55,
+    pointerType: "touch",
+    isPrimary: true,
+    clientX: 55,
   });
   await expect(large).toHaveAttribute("href", images[0].url);
   await expect(credit).toContainText(images[0].credit);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });
 
-test("every view and credit stays accessible without scripts", async ({ browser }) => {
+test("every view and credit stays accessible without scripts", async ({
+  browser,
+}) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   const product = inventory.find((p) => p.id === 162)!;
   await page.goto(productPath(product));
   for (const [index, item] of product.gallery!.entries()) {
     await expect(page.locator(".record-thumbs a").nth(index)).toHaveAttribute(
-      "href", item.url,
+      "href",
+      item.url,
     );
     const credit = page.locator("[data-gallery-credit]").nth(index);
     await expect(credit).toBeVisible();
@@ -384,4 +397,84 @@ test("intro video waits for a click and keeps a direct link", async ({
     "href",
     `https://www.youtube.com/watch?v=${device.video!.id}`,
   );
+});
+
+test("catalogue orders every entry by year and provides accessible decade jumps without scripts", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 360, height: 750 },
+  });
+  await page.goto("/catalogue/");
+  const links = page.locator(".catalogue li a");
+  await expect(links).toHaveCount(products.length);
+  const order = await links.evaluateAll((nodes) =>
+    nodes.map((a) => a.getAttribute("href")),
+  );
+  const byYear = [...products].sort(
+    (a, b) => (b.year ?? 0) - (a.year ?? 0) || a.name.localeCompare(b.name),
+  );
+  expect(order).toEqual(byYear.map(productPath));
+  await expect(page.locator('.catalogue img:not([alt=""])')).toHaveCount(0);
+  await expect(links.first()).toHaveAccessibleName(byYear[0].name);
+  const jumps = page.getByRole("navigation", { name: "Jump to a decade" });
+  for (const jump of await jumps.getByRole("link").all()) {
+    const target = (await jump.getAttribute("href"))!.slice(1);
+    await expect(page.locator(`section[id="${target}"]`)).toHaveCount(1);
+  }
+  await jumps.getByRole("link", { name: /Undated/ }).click();
+  await expect(page).toHaveURL(/#undated$/);
+  await expect(page.locator("#undated li")).toHaveCount(
+    products.filter((p) => p.year === null).length,
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await page.close();
+});
+
+test("shared header, stories and image previews work across generated routes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const labels = () => nav.locator(":scope > *").allTextContents();
+  const home = await labels();
+  expect(home).toContain("All devices");
+  const stories = page.locator("#start-here a");
+  await expect(stories).toHaveCount(2);
+  const paths = await stories.evaluateAll((links) =>
+    links.map((a) => a.getAttribute("href")!),
+  );
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(page.locator(".story section").first()).toBeVisible();
+    expect(await labels()).toEqual(home);
+    const years = (await page.locator(".story .eyebrow").allTextContents()).map(
+      Number,
+    );
+    expect(years.length).toBeGreaterThanOrEqual(5);
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+    await page.locator(".story section div a").first().click();
+    await expect(page.locator("#specifications")).toBeVisible();
+    expect(await labels()).toEqual(home);
+  }
+  await nav.getByRole("link", { name: "All devices" }).click();
+  expect(await labels()).toEqual(home);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.goto("/families/mice/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("h1")).toHaveText("Other mice");
+  await expect(page.locator('.static-grid img:not([alt=""])')).toHaveCount(0);
+  for (const path of ["/", ...products.map(productPath)]) {
+    const html = await readFile(`dist${path}index.html`, "utf8");
+    expect(html, path).toContain(
+      'name="twitter:card" content="summary_large_image"',
+    );
+    const alt = html.match(/property="og:image:alt" content="([^"]+)"/)?.[1];
+    expect(alt, path).toBeTruthy();
+    expect(alt).not.toContain("Specs &amp; History");
+    expect(html).toContain(`name="twitter:image:alt" content="${alt}"`);
+  }
 });

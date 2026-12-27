@@ -54,25 +54,6 @@ document.addEventListener("keydown", (event) => {
 const record = document.querySelector("[data-device-id]");
 const id = Number(record.dataset.deviceId);
 const message = record.querySelector("[data-selection-message]");
-const theme = document.querySelector("[data-theme-toggle]");
-function applyTheme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  theme.setAttribute(
-    "aria-label",
-    dark ? "Switch to light mode" : "Switch to dark mode",
-  );
-}
-theme.hidden = false;
-theme.addEventListener("click", () => {
-  applyTheme(document.documentElement.dataset.theme !== "dark");
-  try {
-    localStorage.setItem(
-      "archive-theme",
-      JSON.stringify(document.documentElement.dataset.theme),
-    );
-  } catch {}
-});
-
 const selections = record.querySelectorAll("[data-selection]");
 function readSelection(key) {
   try {
@@ -86,9 +67,6 @@ function readSelection(key) {
   }
 }
 function refresh() {
-  try {
-    applyTheme(JSON.parse(localStorage.getItem("archive-theme")) === "dark");
-  } catch {}
   for (const button of selections) {
     const key = button.dataset.selection;
     const selected = readSelection(key).includes(id);
@@ -121,6 +99,7 @@ for (const button of selections) {
     try {
       const storage = saved ? localStorage : sessionStorage;
       storage.setItem(key, JSON.stringify(next));
+      if (saved) window.dispatchEvent(new Event("archive-saved-change"));
       refresh();
       message.textContent = saved
         ? remove

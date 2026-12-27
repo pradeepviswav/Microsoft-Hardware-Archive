@@ -10,11 +10,11 @@ export default function ArchiveHeader({
   onSaved,
   onAbout,
 }: {
-  active: "collection" | "corridor";
-  savedCount: number;
+  active: "collection" | "corridor" | "catalogue" | "static";
+  savedCount?: number;
   onCollection?: () => void;
   onSaved?: () => void;
-  onAbout: () => void;
+  onAbout?: () => void;
 }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
@@ -35,6 +35,7 @@ export default function ArchiveHeader({
 
   const collection = active === "collection";
   const prefix = collection ? "" : "/";
+  const interactive = collection || active === "corridor";
   return (
     <header className="site-header">
       <a className="brand" href="/" aria-label="Hardware Archive home">
@@ -54,9 +55,24 @@ export default function ArchiveHeader({
         <a
           href={prefix + "#collection"}
           className={collection ? "nav-active" : undefined}
+          aria-current={collection ? "page" : undefined}
           onClick={onCollection}
         >
           Collection
+        </a>
+        <a
+          href="/catalogue/"
+          className={active === "catalogue" ? "nav-active" : undefined}
+          aria-current={active === "catalogue" ? "page" : undefined}
+        >
+          All devices
+        </a>
+        <a
+          href={corridorPath}
+          className={active === "corridor" ? "nav-active" : undefined}
+          aria-current={active === "corridor" ? "page" : undefined}
+        >
+          Time Corridor
         </a>
         {onSaved ? (
           <button type="button" onClick={onSaved}>
@@ -64,25 +80,40 @@ export default function ArchiveHeader({
           </button>
         ) : (
           <a href="/?saved=1#collection">
-            Saved <span>{savedCount}</span>
+            Saved{" "}
+            <span data-saved-count hidden={savedCount === undefined}>
+              {savedCount}
+            </span>
           </a>
         )}
-        <a
-          href={corridorPath}
-          className={collection ? undefined : "nav-active"}
-          aria-current={collection ? undefined : "page"}
-        >
-          Time Corridor
-        </a>
         <a href={prefix + "#categories"}>Categories</a>
         <a href={prefix + "#families"}>Families</a>
         <a href={prefix + "#decades"}>Decades</a>
-        <button type="button" onClick={onAbout}>
+        <a
+          href="/about/"
+          onClick={
+            onAbout
+              ? (event) => {
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  event.preventDefault();
+                  onAbout();
+                }
+              : undefined
+          }
+        >
           About the archive
-        </button>
+        </a>
       </nav>
       <button
         className="icon-button theme-toggle"
+        hidden={!interactive}
+        data-theme-toggle
         type="button"
         onClick={() => setTheme(theme === "light" ? "dark" : "light")}
         aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
@@ -96,47 +127,51 @@ export default function ArchiveHeader({
 export function ArchiveAbout({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="About the archive" onClose={onClose}>
-      <div className="detail-content">
-        <h2>Hardware worth remembering.</h2>
-        <p>
-          This independent collection follows Microsoft hardware from early
-          peripherals to modern Surface devices. It also includes partner
-          hardware from the Windows Phone ecosystem.
-        </p>
-        <h3>How we keep it useful</h3>
-        <p>
-          Records link to Microsoft specifications, archived announcements, or
-          Wikipedia. Years refer to release or introduction; an unconfirmed year
-          is labelled explicitly. This is a curated selection, not a complete
-          product catalog.
-        </p>
-        <p>
-          New entries were researched on 9 November 2026. Historical entries are
-          identified separately where their details have not been reverified.
-          Announcement details and availability can vary by market; visit the
-          linked source for context.
-        </p>
-        <h3>Your collection stays with you</h3>
-        <p>
-          Saved devices and your theme preference are stored in this browser
-          when storage is available. There is no account or public review
-          service.
-        </p>
-        <p>
-          Product names and images belong to their respective owners.
-          Photographs and support diagrams include attribution and original
-          source links. A record without a confirmed image is marked “Photo not
-          yet catalogued.”
-        </p>
-        <a
-          className="secondary"
-          href="https://github.com/pradeepviswav/Microsoft-Hardware-Archive"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Visit the project on GitHub <Arrow />
-        </a>
-      </div>
+      <AboutContent />
     </Modal>
+  );
+}
+
+export function AboutContent() {
+  return (
+    <div className="detail-content">
+      <h2>Hardware worth remembering.</h2>
+      <p>
+        This independent collection follows Microsoft hardware from early
+        peripherals to modern Surface devices. It also includes partner hardware
+        from the Windows Phone ecosystem.
+      </p>
+      <h3>How we keep it useful</h3>
+      <p>
+        Records link to Microsoft specifications, archived announcements, or
+        Wikipedia. Years refer to release or introduction. Choose Undated to see
+        records with no confirmed year. The partner-made filter includes devices
+        built by other manufacturers, including licensed designs.
+      </p>
+      <p>
+        The date added records when a device joined the archive. New entries
+        show this date on their cards for 30 days. Microsoft Store availability
+        reflects the US listing on the date shown. Check the linked Store page
+        for current stock and regional options.
+      </p>
+      <h3>Your collection stays with you</h3>
+      <p>
+        Saved devices and your theme preference are stored in this browser when
+        storage is available. There is no account or public review service.
+      </p>
+      <p>
+        Product names and images belong to their respective owners. Photographs
+        and support diagrams include attribution and original source links. A
+        record without a confirmed image is marked “Photo not yet catalogued.”
+      </p>
+      <a
+        className="secondary"
+        href="https://github.com/pradeepviswav/Microsoft-Hardware-Archive"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Visit the project on GitHub <Arrow />
+      </a>
+    </div>
   );
 }

@@ -33,6 +33,12 @@ export interface Product {
   additionalSources?: ProductSource[];
   researchedAt?: string;
   storeListed?: boolean;
+  storeReview?: {
+    checkedAt: string;
+    market: string;
+    availability: string;
+    source: string;
+  };
   imageKind?: "photo" | "diagram";
   imageNote?: string;
   specs?: Record<string, string>;
