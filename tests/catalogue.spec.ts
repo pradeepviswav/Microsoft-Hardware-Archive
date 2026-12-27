@@ -222,10 +222,20 @@ test("complete provenance preserves metadata, missing facts, and actual image by
       expect(Object.hasOwn(record, key), `${p.name}: ${key}`).toBe(true);
     }
     expect(record).not.toHaveProperty("image"); // A source webpage is not an image URL.
-    expect(record.gallery).toEqual(p.gallery);
-    for (const image of p.gallery || []) {
+    expect(record.gallery[0]).toEqual(p.gallery![0]);
+    const urls = new Set<string>();
+    for (const image of record.gallery) {
+      expect(urls.has(image.url), p.name).toBe(false);
+      urls.add(image.url);
       expect(image.source).toMatch(/^https:\/\//);
       expect(image.credit.length).toBeGreaterThan(0);
+      if (image.url !== p.imageUrl) {
+        expect(image.note, p.name).toBeTruthy();
+        expect(image.thumbnail).toMatch(/^\/images\/gallery\/.+-thumb\.webp$/);
+        const thumb = readFileSync(`public${image.thumbnail}`);
+        expect(thumb.toString("ascii", 8, 12)).toBe("WEBP");
+        expect(Math.max(image.width, image.height)).toBeGreaterThanOrEqual(500);
+      }
       const bytes = readFileSync(`public${image.url}`);
       const isWebp =
         bytes.subarray(0, 4).toString() === "RIFF" &&

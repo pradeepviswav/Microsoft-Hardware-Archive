@@ -138,6 +138,12 @@ test("all local product images load, and failed images have a usable fallback", 
     .getByRole("link", { name: "View Microsoft Mouse", exact: true })
     .click();
   await expect(page.locator("#diagrams")).toContainText("Image unavailable");
+  await page.locator(".record-thumbs a").nth(1).click();
+  await expect(page.locator(".record-enlarge img")).toBeVisible();
+  await expect(page.locator(".record-enlarge")).toHaveAttribute(
+    "href", "/images/gallery/1-2.webp",
+  );
+  await expect(page.locator("#diagrams").getByText("Image unavailable")).toBeHidden();
 });
 
 test("mobile grid, list, dark mode and comparison have no page overflow", async ({

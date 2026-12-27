@@ -1,6 +1,9 @@
 import { Product, ProductSource } from "../types";
 import { products } from "./products";
 import details from "./device-details.json" with { type: "json" };
+import additionalImages from "./gallery.json" with { type: "json" };
+
+const galleries = additionalImages as Record<string, Product["gallery"]>;
 
 type Supplement = Pick<Product, "specs" | "highlight" | "video"> & {
   references?: ProductSource[];
@@ -18,6 +21,7 @@ function deviceRecord(product: Product) {
   ].filter((source): source is ProductSource => Boolean(source));
   const record: Product = {
     ...product,
+    gallery: [...(product.gallery ?? []), ...(galleries[product.id] ?? [])],
     specs,
     manufacturer: specs.Manufacturer ?? product.manufacturer,
     operatingSystem: specs["Operating system"] ?? product.operatingSystem,

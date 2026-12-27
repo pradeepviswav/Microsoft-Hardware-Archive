@@ -20,6 +20,22 @@ export function citations(p: Product, origin: string) {
     bibtex: `@misc{microsoftHardware${p.id},\n  title = {${bib(p.name)} — ${siteName}},\n  howpublished = {\\url{${url}}}${date ? `,\n  note = {Research recorded ${date}}` : ""}\n}`,
   };
 }
+function imageMarkdown(p: Product, origin: string) {
+  if (!p.gallery?.length) return "Photo not yet catalogued.\n";
+  return p.gallery
+    .map((item) =>
+      [
+        `- Image: ${new URL(item.url, origin).href}`,
+        `  - Kind: ${item.kind === "diagram" ? "Technical diagram" : "Product image"}`,
+        `  - Credit: ${md(item.credit)}`,
+        `  - Image source: ${item.source}`,
+        item.license && `  - Image license: ${item.license}`,
+        item.note && `  - Note: ${md(item.note)}`,
+      ].filter(Boolean).join("\n"),
+    )
+    .join("\n") + "\n";
+}
+
 export function productMarkdown(p: Product, origin: string): string {
   const evidence = [p.source, ...(p.additionalSources || [])].filter(Boolean);
   const cite = citations(p, origin);
@@ -35,5 +51,5 @@ export function productMarkdown(p: Product, origin: string): string {
     .map(([k, v]) => `| ${md(k)} | ${md(v)} |`)
     .join(
       "\n",
-    )}\n\n${md(p.dateLabel || "Year refers to introduction or release, not an exact date. Availability may vary by region.")}\n\n## Images and diagrams\n\n${p.imageUrl ? `- Image: ${new URL(p.imageUrl, origin).href}\n- Kind: ${p.imageKind === "diagram" ? "Manufacturer support diagram" : "Product photograph"}\n${p.imageCredit ? `- Credit: ${md(p.imageCredit)}\n` : ""}${p.imageSource ? `- Image source: ${p.imageSource}\n` : ""}${p.imageLicense ? `- Image license: ${p.imageLicense}\n` : ""}${p.imageNote ? `- Note: ${md(p.imageNote)}\n` : ""}` : "Photo not yet catalogued.\n"}\n## Research sources\n\n${evidence.length ? evidence.map((s) => `- [${md(s!.title)}](${s!.url})${s!.kind ? ` — ${s!.kind}` : ""}${s!.publishedAt ? ` (published ${s!.publishedAt})` : ""}`).join("\n") : "Original archive entry; independently verified sources have not been recorded."}\n\nResearch date: ${researchDate(p) || "Not recorded"}. This date describes archive research, not product release or source publication.\n\n## Cite this entry\n\n${cite.markdown}\n\n\`\`\`bibtex\n${cite.bibtex}\n\`\`\`\n\nIndependent historical reference; not an availability or support guarantee. Image and product rights remain with their owners.\n`;
+    )}\n\n${md(p.dateLabel || "Year refers to introduction or release, not an exact date. Availability may vary by region.")}\n\n## Images and diagrams\n\n${imageMarkdown(p, origin)}\n## Research sources\n\n${evidence.length ? evidence.map((s) => `- [${md(s!.title)}](${s!.url})${s!.kind ? ` — ${s!.kind}` : ""}${s!.publishedAt ? ` (published ${s!.publishedAt})` : ""}`).join("\n") : "Original archive entry; independently verified sources have not been recorded."}\n\nResearch date: ${researchDate(p) || "Not recorded"}. This date describes archive research, not product release or source publication.\n\n## Cite this entry\n\n${cite.markdown}\n\n\`\`\`bibtex\n${cite.bibtex}\n\`\`\`\n\nIndependent historical reference; not an availability or support guarantee. Image and product rights remain with their owners.\n`;
 }
