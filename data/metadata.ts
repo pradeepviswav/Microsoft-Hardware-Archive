@@ -1,8 +1,11 @@
 import { Product } from "../types";
 import { productFamily } from "./families";
+import { partnerMade, releaseStatus, statusLabels } from "./status";
+import { storeReview } from "./store";
 /** Unknown values stay null. A year, research date or source date is not an exact launch date. */
 export function normalizeMetadata(p: Product): Product {
   p.subcategory ??= productFamily(p);
+  if (p.storeListed) p.storeReview = storeReview(p);
   p.launchDate ??= null;
   p.msrp ??= null;
   p.partNumber ??= null;
@@ -59,6 +62,18 @@ export function hardwareSearchText(p: Product) {
 export function recordedSpecifications(p: Product): Record<string, string> {
   return {
     ...(p.specs || {}),
+    "Product status": [
+      statusLabels[releaseStatus(p)],
+      partnerMade(p) && statusLabels.partner,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    ...(p.addedAt ? { "Added to archive": p.addedAt } : {}),
+    ...(p.storeReview
+      ? {
+          "Microsoft Store (US)": `${p.storeReview.availability} on ${p.storeReview.checkedAt}`,
+        }
+      : {}),
     ...(p.manufacturer ? { Manufacturer: p.manufacturer } : {}),
     ...(p.launchDate ? { "Launch date": p.launchDate } : {}),
     ...(p.partNumber ? { "Part number": p.partNumber } : {}),

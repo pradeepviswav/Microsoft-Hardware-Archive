@@ -1,5 +1,22 @@
 import { Product } from "../types";
 
+// Give residual groups distinct display names while keeping their published URLs.
+export const familyLabels: Record<string, string> = {
+  Mice: "Other mice",
+  Keyboards: "Other keyboards",
+  Accessories: "Other accessories",
+  Audio: "Other audio",
+  Phones: "HTC Windows Phone",
+  "Expansion Cards": "PC expansion boards",
+  Trackballs: "Microsoft trackballs",
+  Security: "Fingerprint readers",
+  Development: "Windows developer kits",
+  Toys: "ActiMates",
+  "Research Prototypes": "TouchLight",
+  "Mixed Reality": "IVAS",
+  Webcams: "RoundTable",
+};
+
 /** Product lines sit inside broad navigation categories; generations remain individual records. */
 export function productFamily(product: Product): string {
   const name = product.name;
@@ -14,6 +31,11 @@ export function productFamily(product: Product): string {
       "Original Microsoft mice",
     ],
     [/^Surface (Slim )?Pen/, "Surface pens"],
+    [/^Surface (?:Precision |Mobile )?Mouse/, "Surface mice"],
+    [/^Surface .*Keyboard/, "Surface keyboards"],
+    [/^Microsoft Universal .*Keyboard/, "Universal keyboards"],
+    [/^Microsoft Wedge /, "Wedge peripherals"],
+    [/^Microsoft Explorer (Mini )?Mouse/, "Explorer mice"],
     [/MSN Companion/, "MSN Companion"],
     [/Natural.*Mouse/i, "Natural mice"],
     [/Bluetooth (Mobile|Notebook) Mouse/, "Bluetooth mobile mice"],
@@ -63,5 +85,9 @@ export function productFamily(product: Product): string {
     [/Surface Earbuds/, "Surface Earbuds"],
     [/Dock/, "Docks and connectivity"],
   ];
-  return rules.find(([pattern]) => pattern.test(name))?.[1] ?? product.category;
+  return (
+    rules.find(([pattern]) => pattern.test(name))?.[1] ??
+    familyLabels[product.category] ??
+    product.category
+  );
 }

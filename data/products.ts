@@ -36,6 +36,7 @@ export const products: Product[] = [
   },
   {
     id: 3,
+    manufacturer: "Toshiba for Microsoft",
     name: "Microsoft Zune",
     category: "Zune",
     year: 2006,
@@ -216,9 +217,12 @@ export const products: Product[] = [
   },
 ];
 
-products.forEach((product) =>
-  Object.assign(product, imageMetadata[product.id]),
-);
+// The original records are in commit 65094d7. The Arc Touch model replaced
+// the original Arc Mouse at ID 15 in 19ba45b.
+products.forEach((product) => {
+  product.addedAt = product.id === 15 ? "2026-11-09" : "2025-10-27";
+  Object.assign(product, imageMetadata[product.id]);
+});
 products.push(
   ...recentProducts,
   ...catalogueProducts,

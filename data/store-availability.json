@@ -1,0 +1,61 @@
+{
+  "checkedAt": "2026-12-27",
+  "listings": {
+    "25": {
+      "source": "https://www.microsoft.com/en-us/d/surface-mouse-2nd-edition/8wg5vqp0x4bv",
+      "availability": "In stock"
+    },
+    "62": {
+      "source": "https://www.microsoft.com/en-us/d/surface-arc-mouse/8p5sv2rx3rn5",
+      "availability": "In stock"
+    },
+    "138": {
+      "source": "https://www.microsoft.com/en-us/d/surface-pro-13-inch-flex-keyboard/91xw9xj8bm7l",
+      "availability": "In stock"
+    },
+    "139": {
+      "source": "https://www.microsoft.com/en-us/d/surface-pro-12-inch-keyboard/8mzbmmcjzqv0",
+      "availability": "In stock"
+    },
+    "140": {
+      "source": "https://www.microsoft.com/en-us/d/microsoft-adaptive-mouse/8pjx197lnqd7",
+      "availability": "In stock"
+    },
+    "141": {
+      "source": "https://www.microsoft.com/en-us/d/microsoft-adaptive-hub/8pbjx6zn089b",
+      "availability": "Out of stock"
+    },
+    "142": {
+      "source": "https://www.microsoft.com/en-us/d/microsoft-adaptive-d-pad-button/8w5kw5bk60zp",
+      "availability": "In stock"
+    },
+    "143": {
+      "source": "https://www.microsoft.com/en-us/d/microsoft-adaptive-joystick-button/8wfqxsh5q4lb",
+      "availability": "Out of stock"
+    },
+    "144": {
+      "source": "https://www.microsoft.com/en-us/d/microsoft-adaptive-dual-button/911z415gjlrd",
+      "availability": "Out of stock"
+    },
+    "148": {
+      "source": "https://www.microsoft.com/en-us/d/xbox-adaptive-controller/8nsdbhz1n3d8",
+      "availability": "In stock"
+    },
+    "150": {
+      "source": "https://www.microsoft.com/en-us/d/xbox-elite-wireless-controller-series-2/8rsn7j6375gg",
+      "availability": "Out of stock"
+    },
+    "152": {
+      "source": "https://www.microsoft.com/en-us/d/xbox-adaptive-joystick/8mzbmmcjzqs4",
+      "availability": "In stock"
+    },
+    "153": {
+      "source": "https://www.microsoft.com/en-us/d/xbox-wireless-controller/8xn59crbsqgz",
+      "availability": "Varied by configuration"
+    },
+    "161": {
+      "source": "https://www.microsoft.com/en-us/d/surface-keyboard-2nd-edition/93d9l5tctr0b",
+      "availability": "In stock"
+    }
+  }
+}

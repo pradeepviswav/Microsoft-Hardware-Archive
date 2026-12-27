@@ -13,7 +13,7 @@ export default defineConfig({
       configureServer(server) {
         server.middlewares.use(async (request, response, next) => {
           const url = new URL(request.url || "/", "http://localhost");
-          if (url.pathname.startsWith("/devices/")) {
+          if (/^\/(devices|catalogue|categories|families|eras|stories|about)\//.test(url.pathname)) {
             try {
               const { developmentRecord } =
                 await server.ssrLoadModule("/seo/render.tsx");

@@ -27,7 +27,7 @@ const sections = [
 ] as const;
 
 const archiveField =
-  /^(manufacturer|launch date|part number|historical msrp|lifecycle|usb identifiers|record scope|status|fcc identifiers|introduction|.* sku)$/i;
+  /^(manufacturer|launch date|part number|historical msrp|lifecycle|usb identifiers|record scope|status|product status|added to archive|microsoft store \(us\)|fcc identifiers|introduction|.* sku)$/i;
 
 export default function Specifications({ product }: { product: Product }) {
   const archive: Record<string, string> = {

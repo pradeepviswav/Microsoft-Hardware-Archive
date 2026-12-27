@@ -89,6 +89,12 @@ test("Microsoft Store selection exposes sourced accessories and unconfirmed date
     .getByRole("checkbox", { name: /Microsoft Store selection/ })
     .check();
   await expect(page.locator(".product-card")).toHaveCount(14);
+  await expect(page.locator(".store-date")).toContainText("last verified");
+  await expect(page.locator(".store-note")).toHaveCount(14);
+  for (const p of products.filter((item) => item.storeListed)) {
+    expect(p.storeReview?.source).toMatch(/^https:\/\/www\.microsoft\.com\/en-us\/d\//);
+    expect(p.storeReview?.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  }
   await expect(
     page
       .locator(".product-card")

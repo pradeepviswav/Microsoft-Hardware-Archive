@@ -1,4 +1,5 @@
 import { Product } from "../types";
+import { familyLabels } from "../data/families";
 export const corridorPath = "/corridor/";
 export const siteName = "Microsoft Hardware Archive";
 export const slug = (value: string) =>
@@ -12,5 +13,11 @@ export const productPath = (product: Product) =>
   `/devices/${slug(product.name)}-${product.id}/`;
 export const categoryPath = (category: string) =>
   `/categories/${slug(category)}/`;
-export const familyPath = (family: string) => `/families/${slug(family)}/`;
+export const familySlug = (family: string) =>
+  slug(
+    Object.keys(familyLabels).find((key) => familyLabels[key] === family) ??
+      family,
+  );
+export const familyPath = (family: string) =>
+  `/families/${familySlug(family)}/`;
 export const eraPath = (decade: number) => `/eras/${decade}s/`;

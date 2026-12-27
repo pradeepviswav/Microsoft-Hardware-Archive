@@ -1,4 +1,8 @@
 import { recordedSpecifications } from "./data/metadata";
+import { archiveDate, recentlyAdded } from "./data/dates";
+import { statusLabels, statusText, StatusFilter } from "./data/status";
+import { storeVerifiedAt } from "./data/store";
+import { stories } from "./data/stories";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { products, categories } from "./data/products";
 import { Product } from "./types";
@@ -48,6 +52,7 @@ export default function App({
     query,
     category,
     era,
+    status,
     sort,
     view,
     savedOnly,
@@ -174,8 +179,8 @@ export default function App({
     return () => window.removeEventListener("keydown", clear);
   }, [browse.view]);
   const hero = products.find((p) => p.id === 24)!;
-  const selected = compare.map((id) =>
-    (comparisonRecords ?? products).find((p) => p.id === id)!,
+  const selected = compare.map(
+    (id) => (comparisonRecords ?? products).find((p) => p.id === id)!,
   );
   return (
     <>
@@ -262,6 +267,32 @@ export default function App({
           >
             Explore the modern era <Arrow />
           </a>
+        </section>
+        <section
+          className="start-here"
+          id="start-here"
+          aria-labelledby="stories-title"
+        >
+          <h2 id="stories-title">Start here</h2>
+          {stories.map((story) => (
+            <a key={story.path} href={story.path}>
+              <img
+                src={story.cover.imageUrl}
+                width="80"
+                height="60"
+                alt=""
+                loading="lazy"
+              />
+              <span>
+                <small>
+                  {story.chapters[0].product.year}–
+                  {story.chapters.at(-1)!.product.year}
+                </small>
+                <strong>{story.title}</strong>
+              </span>
+              <Arrow />
+            </a>
+          ))}
         </section>
         <section id="collection" className="collection">
           <div className="section-heading">
@@ -361,38 +392,63 @@ export default function App({
                   </select>
                 </label>
               </div>
-              <label className="family-filter">
-                Product line{" "}
-                <select
-                  aria-label="Filter by product line"
-                  value={family}
-                  onChange={(e) => setFamily(e.target.value)}
-                >
-                  <option>All product lines</option>
-                  {families.map((line) => (
-                    <option key={line}>{line}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="diagram-filter">
-                <input
-                  type="checkbox"
-                  checked={diagramOnly}
-                  onChange={(e) =>
-                    updateBrowse({ diagramOnly: e.target.checked })
-                  }
-                />
-                Has support diagram
-              </label>
-              <label className="store-filter">
-                <input
-                  type="checkbox"
-                  checked={storeOnly}
-                  onChange={(e) => setStoreOnly(e.target.checked)}
-                />
-                Microsoft Store selection{" "}
-                <small>Listings checked 9 Nov 2026; stock varies.</small>
-              </label>
+              <div className="collection-facets">
+                <label className="family-filter">
+                  Product line{" "}
+                  <select
+                    aria-label="Filter by product line"
+                    value={family}
+                    onChange={(e) => setFamily(e.target.value)}
+                  >
+                    <option>All product lines</option>
+                    {families.map((line) => (
+                      <option key={line}>{line}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="family-filter">
+                  Product status
+                  <select
+                    aria-label="Filter by product status"
+                    value={status}
+                    onChange={(e) =>
+                      updateBrowse({ status: e.target.value as StatusFilter })
+                    }
+                  >
+                    {Object.entries(statusLabels).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="collection-options">
+                <label className="diagram-filter">
+                  <input
+                    type="checkbox"
+                    checked={diagramOnly}
+                    onChange={(e) =>
+                      updateBrowse({ diagramOnly: e.target.checked })
+                    }
+                  />
+                  Has support diagram
+                </label>
+                <label className="store-filter">
+                  <input
+                    type="checkbox"
+                    checked={storeOnly}
+                    onChange={(e) => setStoreOnly(e.target.checked)}
+                  />
+                  Microsoft Store selection
+                </label>
+                <small className="store-date">
+                  US stock last verified{" "}
+                  <time dateTime={storeVerifiedAt}>
+                    {archiveDate(storeVerifiedAt)}
+                  </time>
+                </small>
+              </div>
               <div className="results-bar">
                 <p role="status">
                   <b>{filtered.length}</b>{" "}
@@ -439,6 +495,7 @@ export default function App({
                 </div>
               </div>
               {(savedOnly ||
+                status !== "all" ||
                 storeOnly ||
                 diagramOnly ||
                 family !== "All product lines" ||
@@ -451,6 +508,7 @@ export default function App({
                     {storeOnly ? "Microsoft Store · " : ""}
                     {category === "All" ? "All categories" : category} /{" "}
                     {family} / {era}
+                    {status !== "all" ? " / " + statusLabels[status] : ""}
                     {diagramOnly ? " / Support diagrams" : ""}
                   </span>
                   <button onClick={reset}>Reset filters ×</button>
@@ -571,9 +629,12 @@ export default function App({
                       <div className="card-body">
                         <div className="card-kicker">
                           {p.category}
-                          <span>
-                            {p.addedAt ? "RECENTLY ADDED" : "ARCHIVE"}
-                          </span>
+                          {statusText(p) && <span>{statusText(p)}</span>}
+                          {p.addedAt && recentlyAdded(p.addedAt) && (
+                            <time dateTime={p.addedAt}>
+                              Added {archiveDate(p.addedAt)}
+                            </time>
+                          )}
                         </div>
                         <h3>
                           <a className="card-title" href={productPath(p)}>
@@ -584,19 +645,20 @@ export default function App({
                           </a>
                         </h3>
                         <p>{p.description}</p>
-                        <a
-                          className="record-link"
-                          href={productPath(p)}
-                          aria-label={`Full specifications for ${p.name}`}
-                        >
-                          Full specifications
-                        </a>
+                        {storeOnly && p.storeReview && (
+                          <div className="store-note">
+                            {p.storeReview.availability} ·{" "}
+                            {archiveDate(p.storeReview.checkedAt)}
+                          </div>
+                        )}
                         <div className="card-bottom">
-                          <span>
-                            {p.imageKind === "diagram"
-                              ? "Support diagram"
-                              : "Photo credit on page"}
-                          </span>
+                          <a
+                            className="record-link"
+                            href={productPath(p)}
+                            aria-label={`Full specifications for ${p.name}`}
+                          >
+                            Full specifications
+                          </a>
                           <button
                             className="compare-button"
                             aria-pressed={compare.includes(p.id)}
