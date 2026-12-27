@@ -354,6 +354,66 @@ export function renderPages(origin: string): Page[] {
   return pages;
 }
 
+function RecordGallery({ product }: { product: Product }) {
+  const { gallery = [], name } = product;
+  if (!gallery.length) {
+    return (
+      <div className="record-placeholder">
+        <strong>{product.year ?? product.category}</strong>
+        {image(product)}
+      </div>
+    );
+  }
+  return (
+    <>
+      <a
+        className="record-enlarge"
+        href={gallery[0].url}
+        aria-label={`Open full image of ${name}`}
+      >
+        {image(product, true)}
+        <span aria-hidden="true">↗</span>
+      </a>
+      {gallery.length > 1 && (
+        <div className="record-thumbs" role="group" aria-label="Product images">
+          {gallery.map((item, index) => {
+            const view = index ? item.note : null;
+            return (
+              <a
+                key={item.url}
+                href={item.url}
+                aria-label={`View image ${index + 1} of ${gallery.length} · ${view || name}`}
+                aria-current={index === 0 ? "true" : undefined}
+              >
+                <img
+                  src={item.thumbnail || item.url}
+                  alt={view ? `${name} — ${view}` : name}
+                  width="80"
+                  height="64"
+                  loading="lazy"
+                />
+              </a>
+            );
+          })}
+        </div>
+      )}
+      <figcaption aria-live="polite" aria-atomic="true">
+        {gallery.map((item, index) => (
+          <div key={item.url} data-gallery-credit>
+            {gallery.length > 1 && (
+              <strong>{index + 1} / {gallery.length} </strong>
+            )}
+            {item.note && <>{item.note} </>}
+            Credit — {item.credit}.{" "}
+            <a href={item.source}>Original image source</a>{" "}
+            {item.license && <a href={item.license}>Image license</a>}
+          </div>
+        ))}
+      </figcaption>
+    </>
+  );
+}
+
 function devicePage(p: Product, origin: string): Page {
   const path = productPath(p),
     family = productFamily(p),
@@ -420,31 +480,7 @@ function devicePage(p: Product, origin: string): Page {
             ></p>
           </div>
           <figure className="record-photo" id="diagrams">
-            {p.imageUrl ? (
-              <>
-                <a
-                  className="record-enlarge"
-                  href={p.imageUrl}
-                  aria-label={`Open full image of ${p.name}`}
-                >
-                  {image(p, true)}
-                  <span aria-hidden="true">↗</span>
-                </a>
-                <figcaption>
-                  {p.imageNote && <>{p.imageNote} </>}
-                  {p.imageCredit && <>Credit — {p.imageCredit}. </>}
-                  {p.imageSource && (
-                    <a href={p.imageSource}>Original image source</a>
-                  )}{" "}
-                  {p.imageLicense && <a href={p.imageLicense}>Image license</a>}
-                </figcaption>
-              </>
-            ) : (
-              <div className="record-placeholder">
-                <strong>{p.year ?? p.category}</strong>
-                {image(p)}
-              </div>
-            )}
+            <RecordGallery product={p} />
           </figure>
         </section>
         <nav className="record-sections" aria-label="Entry sections">
@@ -631,7 +667,9 @@ function devicePage(p: Product, origin: string): Page {
           ...(p.launchDate ? { releaseDate: p.launchDate } : {}),
           brand: { "@type": "Brand", name: brand },
           url: origin + path,
-          ...(p.imageUrl ? { image: new URL(p.imageUrl, origin).href } : {}),
+          ...(p.gallery?.length
+            ? { image: p.gallery.map((item) => new URL(item.url, origin).href) }
+            : {}),
           additionalProperty: Object.entries(recordedSpecifications(p)).map(
             ([name, value]) => ({ "@type": "PropertyValue", name, value }),
           ),

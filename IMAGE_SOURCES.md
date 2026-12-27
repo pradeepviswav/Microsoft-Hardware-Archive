@@ -1,5 +1,15 @@
 # Image sources
 
+## Additional views on device pages
+
+[Gallery records](data/gallery.json) list 713 additional views by device ID. The [full inventory](data/catalogue-provenance.json) includes the primary image first, followed by the same views in display order. Each gallery entry links to the source page and credits the publisher or contributor. Technical diagrams, packaging, prototypes and later variants are labelled in the gallery.
+
+Microsoft sources include the [Surface press kit](https://news.microsoft.com/presskits/surface/), Windows Blogs, Xbox Wire, Microsoft Research, Store and Support. For older products the archive also draws on manufacturer manuals, independent reviews, Wikimedia Commons and photographs from marketplace listings. Listing credits identify the seller when available and include the listing number, since links can expire. Those photographs document the pictured configuration. Specifications use the separate references on each device page.
+
+The archive stores optimized WebP copies up to 1,700 pixels on the long edge, with separate small thumbnails. No image is enlarged to meet a target resolution. Follow the source and any linked licence for reuse terms. Credit alone does not grant permission to reuse a photograph. The Mach 20 and eMachines MSN Companion retain one image each pending additional verifiable views.
+
+## Primary images
+
 Images have been resized and converted to WebP for the gallery. Microsoft product photographs are used as editorial illustrations of the named hardware. Rights remain with the original owners.
 
 - Device 1: Rolf Hartmann (Erkaha) · CC BY-SA 3.0. [Original source](https://commons.wikimedia.org/wiki/File:First_MS-Mouse.jpg). Download: https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/First_MS-Mouse.jpg/960px-First_MS-Mouse.jpg

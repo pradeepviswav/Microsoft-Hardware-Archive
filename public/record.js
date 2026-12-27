@@ -165,12 +165,75 @@ if (play) {
 }
 const photo = record.querySelector(".record-enlarge img");
 if (photo) {
+  const large = photo.closest("a");
+  const thumbs = [...record.querySelectorAll(".record-thumbs a")];
+  const credits = record.querySelectorAll("[data-gallery-credit]");
+  const fallback = document.createElement("div");
+  fallback.textContent = "Image unavailable";
+  fallback.hidden = true;
+  large.append(fallback);
+  let current = 0;
   const unavailable = () => {
-    const fallback = document.createElement("div");
-    fallback.className = "record-placeholder";
-    fallback.textContent = "Image unavailable";
-    photo.closest("a")?.replaceWith(fallback);
+    photo.hidden = true;
+    fallback.hidden = false;
+    large.setAttribute("aria-label", "Image unavailable");
   };
   photo.addEventListener("error", unavailable);
   if (photo.complete && !photo.naturalWidth) unavailable();
+
+  function showImage(index) {
+    current = (index + thumbs.length) % thumbs.length;
+    const item = thumbs[current];
+    const description = item.querySelector("img").alt;
+    const url = item.getAttribute("href");
+    large.href = url;
+    large.setAttribute("aria-label", "Open full image of " + description);
+    photo.alt = description;
+    photo.hidden = false;
+    fallback.hidden = true;
+    photo.src = url;
+    thumbs.forEach((thumb, i) => {
+      credits[i].hidden = i !== current;
+      if (i === current) thumb.setAttribute("aria-current", "true");
+      else thumb.removeAttribute("aria-current");
+    });
+  }
+  thumbs.forEach((thumb, index) => {
+    credits[index].hidden = index !== current;
+    thumb.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      showImage(index);
+    });
+    thumb.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      showImage(index + (event.key === "ArrowRight" ? 1 : -1));
+      thumbs[current].focus({ preventScroll: true });
+    });
+  });
+
+  // Leave vertical scrolling and pinch zoom to the browser.
+  if (thumbs.length) {
+    let start;
+    let swiped = false;
+    large.addEventListener("pointerdown", (event) => {
+      start = event.pointerType === "touch" && event.isPrimary ? event : null;
+      swiped = false;
+    });
+    large.addEventListener("pointercancel", () => { start = null; });
+    large.addEventListener("pointerup", (event) => {
+      if (start?.pointerId !== event.pointerId) return;
+      const dx = event.clientX - start.clientX;
+      const dy = event.clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+      swiped = true;
+      showImage(current + (dx < 0 ? 1 : -1));
+    });
+    large.addEventListener("click", (event) => {
+      if (swiped && event.detail) event.preventDefault();
+    });
+  }
 }

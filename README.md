@@ -61,7 +61,8 @@ source methodology, disputed names, unconfirmed dates and remaining media gaps.
 
 The collection, Time Corridor and generated pages share stable product IDs and image credits. Follow a card image, title or specifications link to open its full page at `/devices/<slug>/`. The optional Fly in control in Time Corridor still opens the photo viewer.
 
-- Add image paths, author credits, source pages, image types and any applicable licence links in [reference media](data/reference-media.json). Published media lives in `public/images/reference/`.
+- Maintain primary image paths, credits and licence links in [reference media](data/reference-media.json) or the original product record. The collection and Time Corridor continue to use this image.
+- Add extra views by product ID in [gallery.json](data/gallery.json). Each view has a local full-size WebP, thumbnail, pixel dimensions, caption, credit, source page and optional licence link. Store both files under `public/images/gallery/`. The first image is included automatically. See [image sources](IMAGE_SOURCES.md) for selection and attribution details.
 - Supplement the collection summaries in [device details](data/device-details.json). Keys are product IDs. New values in `specs` override summary fields with the same label. Preserve the source list, specify model variants and leave out undocumented values.
 - [The inventory](data/inventory.ts) combines these records for static HTML, JSON-LD, Markdown, JSON and the on-demand comparison. The main grid uses the shorter summaries. Highlights paraphrase linked Microsoft material. For video, supply the 11-character YouTube ID and link the Microsoft event page in the record’s sources. The player is created only after a visitor selects Play.
 - Run `npm run catalogue:manifest` after data edits, followed by `npm run check`, `npm test`, `npm run build` and `npm run test:seo`.

@@ -48,6 +48,10 @@ test("every sitemap URL is a built page with unique metadata and valid JSON-LD",
     expect(html).toContain('id="sources"');
     expect(html).toContain(`src="${product.imageUrl}"`);
     expect(html).toContain("Original image source");
+    for (const image of product.gallery!) {
+      expect(html).toContain(`href="${image.url}"`);
+      if (image.thumbnail) expect(html).toContain(`src="${image.thumbnail}"`);
+    }
     const graph = JSON.parse(
       html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1],
     )["@graph"];
@@ -86,6 +90,63 @@ test("product discovery and source content work without JavaScript", async ({
     ),
   ).toBe(true);
   await context.close();
+});
+
+test("device images load on demand and keep the right credit and source", async ({
+  page,
+}) => {
+  const product = inventory.find((p) => p.id === 162)!;
+  const images = product.gallery!;
+  const requests = new Set<string>();
+  page.on("request", (request) => requests.add(new URL(request.url()).pathname));
+  await page.goto(productPath(product));
+  const thumbs = page.locator(".record-thumbs a");
+  const large = page.locator(".record-enlarge");
+  const credit = page.locator("[data-gallery-credit]:visible");
+  await expect(thumbs).toHaveCount(images.length);
+  expect(requests.has(images[1].url)).toBe(false);
+  await thumbs.nth(1).click();
+  await expect(large).toHaveAttribute("href", images[1].url);
+  await expect(large.locator("img")).toHaveAttribute("src", images[1].url);
+  await expect(credit).toHaveCount(1);
+  await expect(credit).toContainText(images[1].credit);
+  await expect(credit.getByText("Original image source")).toHaveAttribute(
+    "href", images[1].source,
+  );
+  await expect(credit.getByText("Image license")).toHaveAttribute(
+    "href", images[1].license!,
+  );
+  await thumbs.nth(1).press("ArrowRight");
+  await expect(thumbs.nth(2)).toBeFocused();
+  await expect(thumbs.nth(2)).toHaveAttribute("aria-current", "true");
+  await expect(credit).toContainText(images[2].credit);
+  await thumbs.first().press("ArrowLeft");
+  await expect(large).toHaveAttribute("href", images.at(-1)!.url);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await large.dispatchEvent("pointerdown", {
+    pointerType: "touch", isPrimary: true, clientX: 210,
+  });
+  await large.dispatchEvent("pointerup", {
+    pointerType: "touch", isPrimary: true, clientX: 55,
+  });
+  await expect(large).toHaveAttribute("href", images[0].url);
+  await expect(credit).toContainText(images[0].credit);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("every view and credit stays accessible without scripts", async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  const product = inventory.find((p) => p.id === 162)!;
+  await page.goto(productPath(product));
+  for (const [index, item] of product.gallery!.entries()) {
+    await expect(page.locator(".record-thumbs a").nth(index)).toHaveAttribute(
+      "href", item.url,
+    );
+    const credit = page.locator("[data-gallery-credit]").nth(index);
+    await expect(credit).toBeVisible();
+    await expect(credit).toContainText(item.credit);
+  }
+  await page.close();
 });
 
 test("homepage contains HTML before rendering and remains interactive", async ({
@@ -180,6 +241,10 @@ test("Markdown exports preserve every record and expose provenance without fabri
     expect(text).toContain(productPath(product));
     if (product.source) expect(text).toContain(product.source.url);
     const entry = inventory.find((p) => p.id === product.id)!;
+    for (const image of entry.gallery!) {
+      expect(text).toContain(image.url);
+      expect(text).toContain(image.source);
+    }
     expect(text).toContain(
       "Research date: " + (entry.researchedAt ?? "Not recorded"),
     );
@@ -244,7 +309,7 @@ test("complete JSON export is public and release schema uses only verified exact
   expect(data.records.map((p: { id: number }) => p.id)).toEqual(
     products.map((p) => p.id),
   );
-  for (const product of products) {
+  for (const product of inventory) {
     const record = data.records.find(
       (p: { id: number }) => p.id === product.id,
     );
@@ -261,6 +326,9 @@ test("complete JSON export is public and release schema uses only verified exact
     )["@graph"];
     const schema = graph.find((p: any) => p["@type"] === "WebPage").mainEntity;
     expect(schema["@type"]).toBe("Product");
+    expect(schema.image).toEqual(
+      product.gallery!.map((image) => new URL(image.url, record.url).href),
+    );
     if (product.launchDate) expect(schema.releaseDate).toBe(product.launchDate);
     else expect(schema).not.toHaveProperty("releaseDate");
   }

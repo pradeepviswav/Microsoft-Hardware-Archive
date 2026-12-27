@@ -1527,7 +1527,7 @@ thead th {
 }
 .record-note { color: var(--muted); font-size: .9rem; }
 [data-selection-message]:not(:empty) { margin-top: .8rem; }
-.record .record-photo { margin: 0; }
+.record .record-photo { margin: 0; min-width: 0; }
 .record-enlarge, .record-placeholder {
   display: grid;
   position: relative;
@@ -1542,9 +1542,45 @@ thead th {
   height: 100%;
   object-fit: contain;
   min-height: 0;
-  mix-blend-mode: multiply;
   background: transparent;
 }
+.record-enlarge {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
+}
+.record-enlarge img[hidden] { display: none; }
+.record-enlarge > div { color: #414942; }
+.record-thumbs {
+  display: flex;
+  gap: clamp(.4rem, 1vw, .75rem);
+  margin-top: .85rem;
+}
+.record-thumbs a {
+  flex: 0 1 80px;
+  min-width: 0;
+  border: 2px solid var(--line);
+  padding: 3px;
+  border-radius: 10px;
+}
+.record-thumbs a:hover { border-color: var(--muted); }
+.record-thumbs a[aria-current] { border-color: var(--accent); }
+.record-thumbs a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.record-thumbs img {
+  display: block;
+  aspect-ratio: 5 / 4;
+  border-radius: 5px;
+}
+.record-photo figcaption strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-right: .5rem;
+}
+.record-photo [data-gallery-credit] { margin-top: .5rem; overflow-wrap: anywhere; }
+.record-photo figcaption a { white-space: nowrap; }
 .record-enlarge span {
   position: absolute;
   right: 12px;

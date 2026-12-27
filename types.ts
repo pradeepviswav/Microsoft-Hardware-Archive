@@ -61,6 +61,9 @@ export interface Product {
   usbIds?: { id: string; label?: string }[];
   gallery?: {
     url: string;
+    thumbnail?: string;
+    width?: number;
+    height?: number;
     source: string;
     credit: string;
     license: string | null;
